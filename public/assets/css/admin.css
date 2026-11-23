@@ -221,6 +221,23 @@ body.portal-view #admin-page .sidebar .side-bottom { margin-top: auto; }
 .product-admin-placeholder { display: grid; place-items: center; background: #eaf2e8; color: var(--green); font-size: 10px; font-weight: 800; }
 @media(max-width:600px) { .product-form-grid { grid-template-columns: 1fr; } .product-manager .panel-title { align-items: flex-start; gap: 12px; } }
 
+.applicant-contact { display:block; margin-top:4px; color:#68766d; font-size:12px; }
+.applicant-manager details { margin-top:6px; font-size:12px; }
+.applicant-manager details summary { cursor:pointer; color:#176144; }
+.applicant-manager details p { margin:5px 0; white-space:pre-wrap; }
+.applicant-status { max-width:145px; min-height:36px; padding:6px 8px; border:1px solid #d5e0d7; border-radius:7px; background:#fff; color:#1d382b; }
+.applicant-download { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; text-decoration:none; }
+.admin-data-message { color:#176144; font-size:13px; }
+.vacancy-form { margin:14px 0 24px; padding:18px; border:1px solid #dce9d9; border-radius:10px; background:#fbfdfb; }
+.vacancy-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; }
+.vacancy-grid label { display:flex; flex-direction:column; gap:6px; font-size:12px; font-weight:700; color:#43564c; }
+.vacancy-grid input:not([type=checkbox]), .vacancy-grid textarea { width:100%; padding:9px; border:1px solid #dbe5dd; border-radius:7px; font:inherit; font-weight:400; }
+.vacancy-grid .vacancy-open { flex-direction:row; align-items:center; }
+.vacancy-actions { display:flex; gap:8px; margin-top:14px; }
+.vacancy-actions .button { border:0; cursor:pointer; }
+.vacancy-actions .button.secondary { border:1px solid #cbd9ce; background:#fff; color:#07583b; }
+@media(max-width:600px) { .vacancy-grid { grid-template-columns:1fr; } }
+
 /* Admin payroll and advance approvals */
 .salary-admin { display: grid; gap: 17px; }
 .salary-admin-stats { margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -393,6 +410,36 @@ body.portal-view #admin-page .sidebar .side-bottom { margin-top: auto; }
     margin: 8px 0 !important;
     color: #b7463d !important;
     font-weight: 700
+}
+
+.login-error-modal {
+    border: 1px solid #e5ece6;
+    border-radius: 15px;
+    box-shadow: 0 18px 60px #11251b33;
+    overflow: hidden
+}
+
+.login-error-modal .modal-header {
+    border-bottom-color: #edf1ed;
+    padding: 20px 24px 14px
+}
+
+.login-error-modal .modal-title {
+    color: var(--green);
+    font-weight: 700
+}
+
+.login-error-modal .modal-title i {
+    color: #b7463d
+}
+
+.login-error-modal .modal-body {
+    padding: 20px 24px
+}
+
+.login-error-modal .modal-footer {
+    border-top-color: #edf1ed;
+    padding: 12px 24px 20px
 }
 
 .back-home {

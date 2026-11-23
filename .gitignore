@@ -1,5 +1,7 @@
 /.env
 /vendor/
+/python_ai/.venv/
+/python_ai/**/__pycache__/
 /writable/cache/*
 /writable/logs/*
 /writable/session/*

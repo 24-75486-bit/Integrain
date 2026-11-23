@@ -2692,3 +2692,12 @@ body.portal-view .sidebar-profile { margin-top: auto; }
     .settings-readonly-grid { grid-template-columns: 1fr; }
 }
 
+.resume-actions { display:flex; flex-wrap:wrap; gap:8px; padding:10px 14px; border-top:1px solid #e4ebe5; background:#fbfdfb; }
+.resume-actions[hidden] { display:none; }
+.resume-actions .button { min-height:38px; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:8px 12px; border:0; border-radius:7px; text-decoration:none; cursor:pointer; }
+.resume-actions .button.secondary { border:1px solid #cbd9ce; background:#fff; color:#07583b; }
+.chat-loading { opacity:.7; font-style:italic; }
+.chat-error { color:#8a2f27; background:#fff1ef; }
+#submitResumeModal .modal-content { border:0; border-radius:14px; box-shadow:0 18px 60px #11251b33; }
+#submitResumeModal .modal-title { color:#07583b; font-weight:700; }
+

@@ -4,6 +4,7 @@ const adminModuleNames = {
   attendance: 'attendance',
   products: 'products',
   applicants: 'applicants',
+  vacancies: 'vacancies',
   salary: 'salary',
   reports: 'reports'
 };
@@ -59,6 +60,8 @@ async function loadAdminModule(name) {
     target.innerHTML = await response.text();
     if (moduleName === 'employees') initializeEmployeeDirectory(target);
     if (moduleName === 'products') await initializeProductManager(target);
+    if (moduleName === 'applicants') await initializeApplicants(target);
+    if (moduleName === 'vacancies') await initializeVacancies(target);
     if (moduleName === 'salary') initializeSalaryManager(target);
   } catch (error) {
     target.innerHTML = '<section class="panel"><p>Unable to load this section. Make sure the backend is running.</p></section>';
@@ -477,6 +480,89 @@ function initializeSalaryManager(root) {
     payrollStatus[`${monthKey}:${payButton.dataset.payrollId}`] = { paidAt: new Date().toISOString() };
     localStorage.setItem(payrollStatusKey, JSON.stringify(payrollStatus));
     render();
+  });
+}
+
+function adminCsrfToken() { return document.querySelector('meta[name="csrf-token"]')?.content || ''; }
+
+async function initializeApplicants(root) {
+  const list = root.querySelector('#applicant-list');
+  const message = root.querySelector('#applicant-message');
+  if (!list) return;
+  const url = root.querySelector('.applicant-manager')?.dataset.applicantsUrl;
+  const statuses = ['Pending', 'Under Review', 'Accepted', 'Rejected'];
+  const load = async () => {
+    list.innerHTML = '<tr><td colspan="5">Loading applications…</td></tr>';
+    try {
+      const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      const rows = await response.json();
+      if (!response.ok) throw new Error(rows.message || 'Unable to load applications.');
+      if (!rows.length) { list.innerHTML = '<tr><td colspan="5">No applications have been submitted.</td></tr>'; return; }
+      list.innerHTML = rows.map(row => `<tr>
+        <td><strong>${escapeEmployeeText(`${row.first_name} ${row.last_name}`)}</strong><small class="applicant-contact">${escapeEmployeeText(row.email)}${row.contact_no ? ` · ${escapeEmployeeText(row.contact_no)}` : ''}</small><details><summary>Applicant details</summary><p>${escapeEmployeeText(row.address || 'No address provided')}</p><p>${escapeEmployeeText(row.message || 'No objective provided')}</p></details></td>
+        <td>${escapeEmployeeText(row.applied_for)}</td><td>${row.date_applied ? new Date(row.date_applied.replace(' ', 'T')).toLocaleString() : '—'}</td>
+        <td><select class="applicant-status" data-applicant-id="${Number(row.applicant_id)}">${statuses.map(status => `<option ${row.application_status === status ? 'selected' : ''}>${status}</option>`).join('')}${!statuses.includes(row.application_status) ? `<option selected>${escapeEmployeeText(row.application_status)}</option>` : ''}</select></td>
+        <td><a class="button secondary applicant-download" href="${escapeEmployeeText(row.download_url)}"><i class="bi bi-download"></i> Download</a></td></tr>`).join('');
+    } catch (error) { list.innerHTML = `<tr><td colspan="5">${escapeEmployeeText(error.message)}</td></tr>`; }
+  };
+  await load();
+  list.addEventListener('change', async event => {
+    const select = event.target.closest('.applicant-status');
+    if (!select) return;
+    select.disabled = true;
+    try {
+      const response = await fetch(`${url}/${select.dataset.applicantId}`, { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': adminCsrfToken(), Accept: 'application/json' }, body: JSON.stringify({ status: select.value }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to update status.');
+      message.textContent = data.message;
+    } catch (error) { message.textContent = error.message; await load(); }
+    finally { select.disabled = false; }
+  });
+}
+
+async function initializeVacancies(root) {
+  const section = root.querySelector('.vacancy-manager');
+  const form = root.querySelector('#vacancy-form');
+  const list = root.querySelector('#vacancy-list');
+  if (!section || !form || !list) return;
+  const base = section.dataset.vacanciesUrl;
+  const message = root.querySelector('#vacancy-message');
+  const render = async () => {
+    try {
+      const response = await fetch(base, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      const rows = await response.json();
+      if (!response.ok) throw new Error(rows.message || 'Unable to load openings.');
+      list.innerHTML = rows.length ? rows.map(row => `<tr><td>${escapeEmployeeText(row.description)}</td><td>${escapeEmployeeText(row.employment_type || '—')}</td><td>${Number(row.slots)}</td><td>${Number(row.is_open) ? 'Open' : 'Closed'}</td><td><button type="button" class="button secondary" data-edit-vacancy="${Number(row.opening_id)}">Edit</button></td></tr>`).join('') : '<tr><td colspan="5">No job openings are recorded.</td></tr>';
+      section._vacancies = rows;
+    } catch (error) { list.innerHTML = `<tr><td colspan="5">${escapeEmployeeText(error.message)}</td></tr>`; }
+  };
+  await render();
+  list.addEventListener('click', event => {
+    const button = event.target.closest('[data-edit-vacancy]');
+    if (!button) return;
+    const vacancy = section._vacancies?.find(row => Number(row.opening_id) === Number(button.dataset.editVacancy));
+    if (!vacancy) return;
+    for (const key of ['opening_id', 'description', 'employment_type', 'slots', 'responsibilities', 'qualifications', 'requirements']) form.elements[key].value = vacancy[key] ?? '';
+    form.elements.is_open.checked = Number(vacancy.is_open) === 1;
+    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  form.addEventListener('reset', () => window.setTimeout(() => { form.elements.is_open.checked = true; message.textContent = ''; }, 0));
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const id = form.elements.opening_id.value;
+    const body = Object.fromEntries(new FormData(form).entries());
+    body.is_open = form.elements.is_open.checked;
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = true;
+    try {
+      const response = await fetch(id ? `${base}/${id}` : base, { method: id ? 'PATCH' : 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': adminCsrfToken(), Accept: 'application/json' }, body: JSON.stringify(body) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to save opening.');
+      message.textContent = data.message;
+      form.reset();
+      await render();
+    } catch (error) { message.textContent = error.message; }
+    finally { button.disabled = false; }
   });
 }
 

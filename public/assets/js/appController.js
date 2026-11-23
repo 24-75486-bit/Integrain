@@ -79,6 +79,15 @@ function showPage(name) {
 }
 window.addEventListener('pageshow', scrollPageToTop);
 function openLogin() { document.getElementById('login-error').textContent = ''; document.getElementById('login-form').reset(); showPage('login'); }
+function showLoginError(message) {
+  document.getElementById('login-error-message').textContent = message;
+  const modalElement = document.getElementById('loginErrorModal');
+  if (window.bootstrap?.Modal) {
+    window.bootstrap.Modal.getOrCreateInstance(modalElement).show();
+  } else {
+    document.getElementById('login-error').textContent = message;
+  }
+}
 document.addEventListener('click', async e => {
   if (!e.target.closest('[data-account-panel], [data-account-toggle]')) {
     document.querySelectorAll('[data-account-panel]').forEach(panel => { panel.hidden = true; });
@@ -150,9 +159,14 @@ document.addEventListener('click', async e => {
 const menu = document.querySelector('.menu-toggle'); menu.addEventListener('click', () => { const nav = document.querySelector('.top-nav'), open = nav.classList.toggle('open'); menu.setAttribute('aria-expanded', String(open)); });
 document.getElementById('login-form').addEventListener('submit', async e => {
   e.preventDefault();
-  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const identity = document.getElementById('login-email').value.trim();
+  const email = identity.toLowerCase();
   const password = document.getElementById('login-password').value;
   if (!email || !password) return;
+  const submitButton = e.currentTarget.querySelector('[type="submit"]');
+  const originalButtonText = submitButton.innerHTML;
+  submitButton.disabled = true;
+  submitButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Signing in…';
 
   try {
     const response = await fetch('/api/auth/login', {
@@ -170,16 +184,28 @@ document.getElementById('login-form').addEventListener('submit', async e => {
     if (!result || typeof result !== 'object') {
       throw new Error('The login server returned an invalid response. Please try again.');
     }
-    if (!response.ok) throw new Error(result.message || 'Unable to sign in.');
+    if (!response.ok) {
+      if (response.status === 401) {
+        showLoginError('The username/email or password is incorrect. Please check your details and try again.', identity);
+        return;
+      }
+      throw new Error(result.message || 'Unable to sign in. Please try again.');
+    }
     if (!result.role) throw new Error('The login response did not include a role. Refresh the app and try again.');
     document.getElementById('login-error').textContent = '';
     activateUser(email, result.role);
     showPage(result.role);
   } catch (error) {
-    document.getElementById('login-error').textContent = error.message === 'Failed to fetch'
+    showLoginError(error.message === 'Failed to fetch'
       ? 'The server could not be reached. Please try again later.'
-      : error.message;
+      : error.message);
+  } finally {
+    submitButton.disabled = false;
+    submitButton.innerHTML = originalButtonText;
   }
+});
+document.getElementById('loginErrorModal').addEventListener('hidden.bs.modal', () => {
+  document.getElementById('login-password').focus();
 });
 document.getElementById('toggle-password').addEventListener('click', e => { const input = document.getElementById('login-password'), visible = input.type === 'password'; input.type = visible ? 'text' : 'password'; e.currentTarget.textContent = visible ? 'Hide' : 'Show'; e.currentTarget.setAttribute('aria-label', visible ? 'Hide password' : 'Show password'); });
 function toast(message) { const el = document.getElementById('toast'); el.textContent = message; el.classList.add('show'); clearTimeout(window.toastTimer); window.toastTimer = setTimeout(() => el.classList.remove('show'), 2600) }

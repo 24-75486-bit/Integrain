@@ -11,7 +11,7 @@ class AdminController extends BaseController
 
     public function module(string $module)
     {
-        $allowed = ['dashboard', 'employees', 'attendance', 'products', 'applicants', 'salary', 'reports'];
+        $allowed = ['dashboard', 'employees', 'attendance', 'products', 'applicants', 'vacancies', 'salary', 'reports'];
         if (! in_array($module, $allowed, true)) throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
         return view('admin/' . $module);
     }

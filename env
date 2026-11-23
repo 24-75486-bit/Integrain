@@ -49,6 +49,10 @@
 # database.tests.DBCollat = utf8mb4_general_ci
 # database.tests.port = 3306
 
+# Python customer assistant (set the same random key in python_ai/.env)
+# AI_SERVICE_URL = 'http://127.0.0.1:8001'
+# AI_SERVICE_API_KEY = ''
+
 #--------------------------------------------------------------------
 # ENCRYPTION
 #--------------------------------------------------------------------

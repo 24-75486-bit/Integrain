@@ -12,6 +12,8 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap"
     rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="<?= base_url('assets/css/styles.css') ?>">
   <link rel="stylesheet" href="<?= base_url('assets/css/admin.css') ?>">
   <link rel="stylesheet" href="<?= base_url('assets/css/staff.css') ?>">
@@ -163,6 +165,21 @@
       </div>
     </section>
 
+    <div class="modal fade" id="loginErrorModal" tabindex="-1" aria-labelledby="loginErrorTitle" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content login-error-modal">
+          <div class="modal-header">
+            <h2 class="modal-title fs-5" id="loginErrorTitle"><i class="bi bi-exclamation-circle-fill me-2" aria-hidden="true"></i>Unable to sign in</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <p id="login-error-message" class="mb-3" role="alert">The username/email or password is incorrect.</p>
+          </div>
+          <div class="modal-footer"><button type="button" class="button" data-bs-dismiss="modal" id="login-error-retry">Try again</button></div>
+        </div>
+      </div>
+    </div>
+
     <div id="staff-view-container" aria-live="polite"></div>
 
     <section class="page" id="admin-page" data-view="admin">
@@ -188,7 +205,9 @@
             <span>Add product</span></button><button class="side-link" data-admin="applicants"><svg class="nav-icon">
               <use href="#icon-applicants" xlink:href="#icon-applicants" />
             </svg>
-            <span>Applicants</span><i class="badge">3</i></button><button class="side-link" data-admin="salary"><svg
+            <span>Applicants</span></button><button class="side-link" data-admin="vacancies"><svg class="nav-icon">
+              <use href="#icon-applicants" xlink:href="#icon-applicants" />
+            </svg><span>Job openings</span></button><button class="side-link" data-admin="salary"><svg
               class="nav-icon">
               <use href="#icon-wallet" xlink:href="#icon-wallet" />
             </svg>
@@ -271,13 +290,31 @@
     </div>
     <div class="chat-messages" id="chat-messages">
       <div class="chat-bubble bot">Hi there! Ask me about our rice, prices, store hours, or applying to join our
-        team.</div><button class="quick-question">What are your store hours?</button><button class="quick-question">Do
+        team.</div><button type="button" class="quick-question">What are your store hours?</button><button type="button" class="quick-question">Do
         you have rice for cooking?</button><button class="quick-question apply-question" data-apply-start>Apply for a
         job</button>
     </div>
-    <form id="chat-form"><input id="chat-input" placeholder="Type your message..." aria-label="Message"><button
-        aria-label="Send message">&#10148;</button></form>
+    <div id="resume-actions" class="resume-actions" hidden>
+      <a id="resume-download" class="button secondary" href="#" download><i class="bi bi-download"></i> Download editable resume</a>
+      <button id="submit-resume-open" class="button" type="button" data-bs-toggle="modal" data-bs-target="#submitResumeModal">Submit Resume</button>
+    </div>
+    <form id="chat-form" data-chat-url="<?= site_url('api/chat/message') ?>"><input id="chat-input" maxlength="2000" placeholder="Type your message..." aria-label="Message"><button
+        id="chat-send" aria-label="Send message">&#10148;</button></form>
   </aside>
+  <div class="modal fade" id="submitResumeModal" tabindex="-1" aria-labelledby="submitResumeTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+      <form id="resume-upload-form" data-submit-url="<?= site_url('api/applications') ?>" enctype="multipart/form-data">
+        <div class="modal-header"><h2 class="modal-title fs-5" id="submitResumeTitle">Submit Your Application</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+        <div class="modal-body"><p>Please upload your final resume. Review and update it before submitting.</p>
+          <label class="form-label" for="resume-file">Upload Resume</label><input class="form-control" id="resume-file" name="resume" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required>
+          <div class="form-text">Accepted formats: DOCX and PDF. Maximum file size: 5 MB.</div>
+          <div class="d-flex align-items-center gap-2 mt-2"><span id="resume-filename" class="small text-break"></span><button id="resume-file-remove" class="btn btn-sm btn-outline-secondary" type="button" hidden>Remove</button></div>
+          <div id="resume-submit-message" class="mt-3" role="status"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-success" id="resume-submit-button" type="submit">Submit Application</button></div>
+      </form>
+    </div></div>
+  </div>
   <div class="toast" id="toast" role="status"></div>
   <div class="settings-overlay" id="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title"
     hidden>
@@ -312,11 +349,13 @@
     </form>
   </div>
   <script src="<?= base_url('assets/js/products.js') ?>" defer></script>
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" defer></script>
   <script src="<?= base_url('assets/js/chatController.js') ?>" defer></script>
   <script src="<?= base_url('assets/js/admin/controller.js') ?>" defer></script>
   <script src="<?= base_url('assets/js/staff/loadView.js') ?>" defer></script>
   <script src="<?= base_url('assets/js/staff/controller.js') ?>" defer></script>
   <script src="<?= base_url('assets/js/appController.js') ?>" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
 </body>
 
 </html>
