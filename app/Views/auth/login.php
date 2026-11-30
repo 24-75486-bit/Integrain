@@ -16,8 +16,25 @@
                 placeholder="Enter your password" autocomplete="current-password"><button type="button"
                 id="toggle-password" aria-label="Show password">Show</button></div>
           </label><button class="button full" type="submit">Sign in <span>&#8594;</span></button>
+          <button class="back-home" type="button" id="forgot-password-link">Forgot password?</button>
           <p class="login-error" id="login-error" role="alert"></p><button class="back-home" type="button"
             data-page="home">&#8592; Back to home</button>
+        </form>
+        <form class="login-form" id="forgot-password-form" hidden><span class="eyebrow">Account recovery</span>
+          <h2>Forgot your password?</h2><p>Enter your username or employee email. If it matches an active account, we’ll send a reset code.</p>
+          <label>Username or email<input type="text" id="reset-identity" required maxlength="100" autocomplete="username" placeholder="Username or name@example.com"></label>
+          <button class="button full" type="submit">Send reset code <span>&#8594;</span></button>
+          <p class="login-error" id="forgot-password-message" role="status"></p>
+          <button class="back-home" type="button" id="back-to-login">&#8592; Back to sign in</button>
+        </form>
+        <form class="login-form" id="reset-password-form" hidden><span class="eyebrow">Secure account recovery</span>
+          <h2>Enter your code</h2><p>Enter the six-digit code sent to your employee email, then choose a new password.</p>
+          <label>Six-digit code<input type="text" id="reset-otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" placeholder="000000"></label>
+          <label>New password<input type="password" id="reset-new-password" minlength="8" maxlength="72" required autocomplete="new-password" placeholder="At least 8 characters"></label>
+          <button class="button full" type="submit">Reset password <span>&#8594;</span></button>
+          <p class="login-error" id="reset-password-message" role="alert"></p>
+          <button class="back-home" type="button" id="resend-reset-code">Resend code</button>
+          <button class="back-home" type="button" id="reset-back-to-login">&#8592; Back to sign in</button>
         </form>
       </div>
     </section>

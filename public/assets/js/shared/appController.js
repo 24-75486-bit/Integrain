@@ -6,6 +6,7 @@ function setSidebarToggleIcon(button, collapsed) {
 
 let currentUser = null;
 let settingsTrigger = null;
+const appUrl = path => typeof window.integrainUrl === 'function' ? window.integrainUrl(path) : path;
 
 function activateUser(email, role) {
   const defaultName = role === 'staff' ? 'Maria Reyes' : 'Store Admin';
@@ -61,8 +62,14 @@ function scrollPageToTop() {
   requestAnimationFrame(() => { root.style.scrollBehavior = previousScrollBehavior; });
 }
 
-function showPage(name) {
-  const view = document.querySelector(`[data-view="${name}"]`); if (!view) return;
+function showPage(name, staffAlreadyLoaded = false) {
+  const view = document.querySelector(`[data-view="${name}"]`);
+  if (!view) {
+    if (name === 'staff' && typeof window.loadStaffView === 'function') {
+      window.loadStaffView().then(loaded => { if (loaded) showPage('staff', true); });
+    }
+    return;
+  }
   document.body.classList.toggle('portal-view', name === 'staff' || name === 'admin');
   document.body.classList.remove('sidebar-collapsed');
   document.querySelectorAll('.sidebar-toggle').forEach(button => {
@@ -74,11 +81,19 @@ function showPage(name) {
   document.querySelectorAll('.nav-link').forEach(a => a.classList.toggle('active', a.dataset.page === name));
   document.querySelector('.top-nav').classList.remove('open'); document.querySelector('.menu-toggle').setAttribute('aria-expanded', 'false');
   if (name === 'admin') loadAdminModule('overview');
+  if (name === 'staff' && !staffAlreadyLoaded && typeof window.loadStaffView === 'function') window.loadStaffView();
   scrollPageToTop();
   requestAnimationFrame(scrollPageToTop);
 }
 window.addEventListener('pageshow', scrollPageToTop);
-function openLogin() { document.getElementById('login-error').textContent = ''; document.getElementById('login-form').reset(); showPage('login'); }
+function openLogin() {
+  document.getElementById('login-error').textContent = '';
+  document.getElementById('login-form').reset();
+  document.getElementById('forgot-password-form').hidden = true;
+  document.getElementById('reset-password-form').hidden = true;
+  document.getElementById('login-form').hidden = false;
+  showPage('login');
+}
 function showLoginError(message) {
   document.getElementById('login-error-message').textContent = message;
   const modalElement = document.getElementById('loginErrorModal');
@@ -126,7 +141,7 @@ document.addEventListener('click', async e => {
     openSettings(focusTarget); return;
   }
   if (e.target.closest('[data-settings-close]') || e.target.id === 'settings-dialog') { closeSettings(); return; }
-  const logout = e.target.closest('[data-logout]'); if (logout) { if (!await confirmAdminAction('Are you sure you want to log out?')) return; await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' } }); currentUser = null; document.querySelectorAll('[data-account-panel]').forEach(item => { item.hidden = true; }); document.querySelectorAll('[data-account-toggle]').forEach(item => item.setAttribute('aria-expanded', 'false')); closeSettings(); showPage('home'); return; }
+  const logout = e.target.closest('[data-logout]'); if (logout) { if (!await confirmAdminAction('Are you sure you want to log out?')) return; await fetch(appUrl('api/auth/logout'), { method: 'POST', headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' } }); currentUser = null; document.querySelectorAll('[data-account-panel]').forEach(item => { item.hidden = true; }); document.querySelectorAll('[data-account-toggle]').forEach(item => item.setAttribute('aria-expanded', 'false')); closeSettings(); showPage('home'); return; }
   const page = e.target.closest('[data-page]'); if (page) { e.preventDefault(); showPage(page.dataset.page); return; }
   const add = e.target.closest('[data-add]'); if (add) { toast(`${add.dataset.add} added to your basket`); return; }
   const filter = e.target.closest('[data-filter]'); if (filter) { document.querySelectorAll('.filter').forEach(f => f.classList.toggle('active', f === filter)); renderProducts('all-products', filter.dataset.filter === 'All' ? products : products.filter(p => p.type === filter.dataset.filter)); return; }
@@ -169,7 +184,7 @@ document.getElementById('login-form').addEventListener('submit', async e => {
   submitButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Signing in…';
 
   try {
-    const response = await fetch('/api/auth/login', {
+    const response = await fetch(appUrl('api/auth/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
       body: JSON.stringify({ identity: email, password })
@@ -191,10 +206,24 @@ document.getElementById('login-form').addEventListener('submit', async e => {
       }
       throw new Error(result.message || 'Unable to sign in. Please try again.');
     }
-    if (!result.role) throw new Error('The login response did not include a role. Refresh the app and try again.');
+    const role = String(result.role || '').trim().toLowerCase();
+    if (!['admin', 'staff'].includes(role)) throw new Error('This account does not have an Admin or Staff role. Please contact the administrator.');
     document.getElementById('login-error').textContent = '';
-    activateUser(email, result.role);
-    showPage(result.role);
+    activateUser(email, role);
+    if (role === 'staff') {
+      const portalAlreadyRendered = Boolean(document.getElementById('staff-page'));
+      const loaded = portalAlreadyRendered || await window.loadStaffView();
+      if (!loaded) {
+        showLoginError(window.staffViewLoadError || 'Unable to open the staff portal. Please sign in again.');
+        return;
+      }
+      showPage('staff', true);
+      if (portalAlreadyRendered && typeof window.initializeStaffPortal === 'function') {
+        await window.initializeStaffPortal();
+      }
+    } else {
+      showPage('admin');
+    }
   } catch (error) {
     showLoginError(error.message === 'Failed to fetch'
       ? 'The server could not be reached. Please try again later.'
@@ -208,6 +237,65 @@ document.getElementById('loginErrorModal').addEventListener('hidden.bs.modal', (
   document.getElementById('login-password').focus();
 });
 document.getElementById('toggle-password').addEventListener('click', e => { const input = document.getElementById('login-password'), visible = input.type === 'password'; input.type = visible ? 'text' : 'password'; e.currentTarget.textContent = visible ? 'Hide' : 'Show'; e.currentTarget.setAttribute('aria-label', visible ? 'Hide password' : 'Show password'); });
+let passwordResetIdentity = '';
+function showResetForm(formId) {
+  ['login-form', 'forgot-password-form', 'reset-password-form'].forEach(id => { document.getElementById(id).hidden = id !== formId; });
+}
+async function requestPasswordResetCode() {
+  const identity = document.getElementById('reset-identity').value.trim();
+  const message = document.getElementById('forgot-password-message');
+  const button = document.querySelector('#forgot-password-form [type="submit"]');
+  if (!identity) return;
+  button.disabled = true;
+  message.textContent = 'Sending reset code…';
+  try {
+    const response = await fetch(appUrl('api/auth/forgot-password'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+      body: JSON.stringify({ identity })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || 'Unable to request a reset code.');
+    passwordResetIdentity = identity;
+    document.getElementById('reset-password-message').textContent = result.message;
+    showResetForm('reset-password-form');
+  } catch (error) {
+    message.textContent = error.message === 'Failed to fetch' ? 'The server could not be reached. Please try again later.' : error.message;
+  } finally { button.disabled = false; }
+}
+document.getElementById('forgot-password-link').addEventListener('click', () => {
+  document.getElementById('forgot-password-message').textContent = '';
+  document.getElementById('reset-identity').value = document.getElementById('login-email').value.trim();
+  showResetForm('forgot-password-form');
+});
+document.getElementById('back-to-login').addEventListener('click', () => showResetForm('login-form'));
+document.getElementById('reset-back-to-login').addEventListener('click', () => openLogin());
+document.getElementById('forgot-password-form').addEventListener('submit', async event => { event.preventDefault(); await requestPasswordResetCode(); });
+document.getElementById('resend-reset-code').addEventListener('click', async () => {
+  document.getElementById('reset-identity').value = passwordResetIdentity;
+  showResetForm('forgot-password-form');
+  document.getElementById('forgot-password-message').textContent = '';
+  await requestPasswordResetCode();
+});
+document.getElementById('reset-password-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('[type="submit"]');
+  const message = document.getElementById('reset-password-message');
+  button.disabled = true;
+  message.textContent = '';
+  try {
+    const response = await fetch(appUrl('api/auth/reset-password'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+      body: JSON.stringify({ identity: passwordResetIdentity, otp: document.getElementById('reset-otp').value.trim(), password: document.getElementById('reset-new-password').value })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || 'Unable to reset password.');
+    openLogin();
+    document.getElementById('login-error').textContent = result.message;
+  } catch (error) { message.textContent = error.message === 'Failed to fetch' ? 'The server could not be reached. Please try again later.' : error.message; }
+  finally { button.disabled = false; }
+});
 function toast(message) { const el = document.getElementById('toast'); el.textContent = message; el.classList.add('show'); clearTimeout(window.toastTimer); window.toastTimer = setTimeout(() => el.classList.remove('show'), 2600) }
   window.toast = toast;
 document.getElementById('settings-form').addEventListener('submit', event => {

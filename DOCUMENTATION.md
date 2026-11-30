@@ -53,12 +53,12 @@ Integrain-git/
 
 - **Routes and app configuration:** `app/Config/Routes.php`, `app/Config/Filters.php`, and other files under `app/Config/`.
 - **Authentication and role checks:** `app/Controllers/Auth/`, `app/Filters/`, and `app/Models/User/`.
-- **Admin features:** `app/Controllers/Admin/`, `app/Views/admin/`, and `public/assets/js/admin/`.
+- **Admin features:** `app/Controllers/Admin/`, `app/Controllers/Shared/PayrollController.php`, `app/Views/admin/`, and `public/assets/js/admin/`. Employee, attendance, product, applicant, vacancy, payroll, dashboard, and report operations read and write through CI4 to MySQL.
 - **Staff features:** `app/Controllers/Staff/`, `app/Views/staff/`, and `public/assets/js/staff/`.
 - **Public storefront and customer assistant:** `app/Controllers/Customer/`, `app/Views/customer/`, `app/Views/chat/`, and `public/assets/js/customer/`.
 - **Database access:** `app/Models/` and controller endpoints. Do not put database queries in views.
 - **Python assistant:** `python_ai/app/`; setup is documented in `python_ai/README.md`.
-- **Database schema changes:** `app/Database/Migrations/`. The organization work made no database changes.
+- **Database schema changes:** `app/Database/Migrations/`. Apply pending migrations with `php spark migrate`; the employee profile fields and password reset OTP storage are versioned here.
 
 ## Setup
 
@@ -113,4 +113,4 @@ After moving application files, verify PHP syntax, the route list (`php spark ro
 
 ## Notes from the inspection
 
-`app/Controllers/Home.php` and `app/Views/welcome_message.php` are the unused CodeIgniter welcome-page pair; the `/` route uses `Customer/HomeController`. `Admin/EmployeeController` remains in the project, while the current explicit admin employee API is handled by `Admin/AdminController`. These files were retained to avoid removing potentially intentional functionality.
+`app/Controllers/Home.php` and `app/Views/welcome_message.php` are the unused CodeIgniter welcome-page pair; the `/` route uses `Customer/HomeController`. The explicit admin employee list is served by `Admin/EmployeeController`; `Admin/AdminController` remains the admin page/module controller and retains its legacy read method.

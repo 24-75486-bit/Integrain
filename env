@@ -71,3 +71,5 @@
 #--------------------------------------------------------------------
 
 # logger.threshold = 4
+
+# Password reset email uses Gmail SMTP; set email.SMTPPass in your local .env file.

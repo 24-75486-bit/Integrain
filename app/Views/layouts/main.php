@@ -4,7 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#07583b">
+  <?php
+    $appRootPath = '';
+    $documentRoot = realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+    $publicRoot = realpath(FCPATH);
+    if ($documentRoot && $publicRoot && str_starts_with(strtolower($publicRoot), strtolower($documentRoot))) {
+      $appRootPath = str_replace('\\', '/', substr($publicRoot, strlen($documentRoot)));
+      $appRootPath = '/' . trim($appRootPath, '/');
+      if ($appRootPath === '/') $appRootPath = '';
+    }
+    if ($appRootPath === '') {
+      $scriptPath = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+      $appRootPath = str_replace('\\', '/', dirname($scriptPath));
+      if ($appRootPath === '/' || $appRootPath === '.') $appRootPath = '';
+      $appRootPath = rtrim($appRootPath, '/');
+    }
+  ?>
+  <meta name="app-root-path" content="<?= esc($appRootPath) ?>">
   <meta name="csrf-token" content="<?= csrf_hash() ?>">
+  <script>
+    window.integrainUrl = path => {
+      const appRoot = document.querySelector('meta[name="app-root-path"]')?.content || '';
+      let route = String(path);
+      try {
+        if (/^https?:\/\//i.test(route)) route = new URL(route).pathname;
+      } catch { /* Keep the supplied route when it is not a valid absolute URL. */ }
+      if (appRoot && (route === appRoot || route.startsWith(`${appRoot}/`))) route = route.slice(appRoot.length);
+      return `${window.location.origin}${appRoot}/${route.replace(/^\/+/, '')}`;
+    };
+  </script>
   <title>Integrain | Jun &amp; Bebot's Rice Retailer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,7 +51,7 @@
     <?= view('auth/login') ?>
     <?= view('admin/shell') ?>
     <?= view('customer/products/index') ?>
-    <div id="staff-view-container" aria-live="polite"></div>
+    <div id="staff-view-container" aria-live="polite"><?= view('staff/dashboard/portal') ?></div>
   </main>
   <?= view('components/footer') ?>
   <?= view('chat/assistant') ?>

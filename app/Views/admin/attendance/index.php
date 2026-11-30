@@ -7,13 +7,13 @@
   </div>
   <div class="stats-grid">
     <article class="stat-card">
-      <div><small>Present today</small><strong>10</strong></div>
+      <div><small>Present today</small><strong id="attendance-present-count">0</strong></div>
     </article>
     <article class="stat-card">
-      <div><small>Absent today</small><strong>2</strong></div>
+      <div><small>Absent today</small><strong id="attendance-absent-count">0</strong></div>
     </article>
     <article class="stat-card">
-      <div><small>Attendance rate</small><strong>83%</strong></div>
+      <div><small>Attendance rate</small><strong id="attendance-rate">0%</strong></div>
     </article>
   </div>
   <div class="table-wrap">
@@ -27,29 +27,7 @@
           <th>Status</th>
         </tr>
       </thead>
-      <tbody>
-        <tr>
-          <td>Maria Reyes</td>
-          <td>Today</td>
-          <td>7:58 AM</td>
-          <td>—</td>
-          <td>Present</td>
-        </tr>
-        <tr>
-          <td>Juan Santos</td>
-          <td>Today</td>
-          <td>8:04 AM</td>
-          <td>—</td>
-          <td>Present</td>
-        </tr>
-        <tr>
-          <td>Ana Cruz</td>
-          <td>Today</td>
-          <td>—</td>
-          <td>—</td>
-          <td>Absent</td>
-        </tr>
-      </tbody>
+      <tbody id="admin-attendance-list"><tr><td colspan="5">Loading attendance</td></tr></tbody>
     </table>
   </div>
 </section>

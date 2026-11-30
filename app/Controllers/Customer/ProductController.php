@@ -3,6 +3,7 @@
 namespace App\Controllers\Customer;
 
 use App\Controllers\BaseController;
+use App\Libraries\ImageUpload;
 use App\Models\Product\ProductModel;
 
 class ProductController extends BaseController
@@ -28,12 +29,22 @@ class ProductController extends BaseController
                 'type' => $item['category'],
                 'price' => (float) $item['unit_price'],
                 'weight' => 'per ' . $item['unit'],
-                'image' => $path !== '' ? base_url($path) : null,
+                'image' => $path !== '' ? (str_starts_with($path, 'products/') ? site_url('api/products/' . (int) $item['product_id'] . '/image') : base_url($path)) : null,
                 'photo' => $path === '' ? ($legacyPhotos[$item['product_name']] ?? null) : null,
                 'available' => $item['availability'] === 'Available',
             ];
         }, $items);
 
         return $this->response->setJSON($catalogue);
+    }
+
+    public function image(int $productId)
+    {
+        $row = db_connect()->table('products')->select('image_path')->where('product_id', $productId)->get()->getRowArray();
+        $path = $row && $row['image_path'] ? ImageUpload::resolve($row['image_path'], 'products') : null;
+        if ($path === null) return $this->response->setStatusCode(404)->setBody('Image not found.');
+
+        $image = getimagesize($path);
+        return $this->response->setHeader('Content-Type', $image['mime'])->setHeader('Cache-Control', 'public, max-age=86400')->setBody(file_get_contents($path));
     }
 }

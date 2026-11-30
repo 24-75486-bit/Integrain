@@ -11,9 +11,9 @@ class AuthFilter implements FilterInterface
     public function before(RequestInterface $request, $arguments = null)
     {
         if (! session()->get('isLoggedIn')) {
-            return ($request->isAJAX() || str_starts_with($request->getUri()->getPath(), 'api/'))
+            return ($request->isAJAX() || preg_match('~(?:^|/)api(?:/|$)~', $request->getUri()->getPath()) === 1)
                 ? service('response')->setStatusCode(401)->setJSON(['message' => 'Please sign in first.'])
-                : redirect()->to('/login');
+                : redirect()->to('/');
         }
     }
 

@@ -37,7 +37,7 @@ window.addEventListener('integrain-products-updated', event => {
   renderProductLists();
 });
 
-fetch('/api/products')
+fetch(typeof window.integrainUrl === 'function' ? window.integrainUrl('api/products') : '/api/products')
   .then(response => response.ok ? response.json() : Promise.reject(new Error('Unable to load products')))
   .then(items => {
     products = items;

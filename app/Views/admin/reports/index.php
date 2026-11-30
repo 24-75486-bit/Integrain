@@ -14,7 +14,7 @@
           <th>Summary</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="report-summary-list">
         <tr>
           <td>Attendance</td>
           <td>This week</td>

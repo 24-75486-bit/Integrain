@@ -1,191 +1,263 @@
-window.staffViewReady.then(() => {
-if (!document.getElementById('staff-page')) return;
-const STAFF_MONTHLY_BASIC = 12000;
-const STAFF_STANDARD_HOURS = 22 * 8;
-const STAFF_HOURLY_RATE = STAFF_MONTHLY_BASIC / STAFF_STANDARD_HOURS;
-const STAFF_ATTENDANCE_ID = 'demo-maria';
-const attendanceWeekdays = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-const attendanceMonth = new Date();
-let shownMonth = attendanceMonth.getMonth();
-let shownYear = attendanceMonth.getFullYear();
-let selectedAttendanceDate = localDateKey(new Date());
+window.initializeStaffPortal = async function initializeStaffPortal() {
+  const page = document.getElementById('staff-page');
+  if (!page) return;
 
-function getStaffMonthRecords(year = shownYear, month = shownMonth) {
-  const prefix = `${STAFF_ATTENDANCE_ID}:`;
-  return [...attendanceRecords.entries()]
-    .filter(([key, record]) => key.startsWith(prefix) && record.timeIn && key.slice(prefix.length).startsWith(`${year}-${String(month + 1).padStart(2, '0')}-`))
-    .map(([key, record]) => ({ date: key.slice(prefix.length), ...record }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-}
-
-function attendanceMinutes(record) {
-  if (!record?.timeIn || !record?.timeOut) return 0;
-  return Math.max(0, Math.floor((new Date(record.timeOut) - new Date(record.timeIn)) / 60000));
-}
-
-function formatWorkedTime(minutes) {
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
-}
-
-function formatAttendanceMoney(amount) {
-  return `₱${Number(amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-function formatAttendanceTime(value) {
-  if (!value) return '—';
-  let timeFormat = '12-hour';
-  try { timeFormat = JSON.parse(localStorage.getItem('integrain-settings'))?.timeFormat || timeFormat; } catch { /* Use the default time format. */ }
-  return new Date(value).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', hour12: timeFormat !== '24-hour' });
-}
-
-function renderAttendanceCalendar(calendarId, labelId) {
-  const calendar = document.getElementById(calendarId);
-  const label = document.getElementById(labelId);
-  if (!calendar || !label) return;
-  const firstDay = new Date(shownYear, shownMonth, 1).getDay();
-  const daysInMonth = new Date(shownYear, shownMonth + 1, 0).getDate();
-  const monthName = new Date(shownYear, shownMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  label.textContent = monthName;
-  const recordDates = new Map(getStaffMonthRecords().map(record => [record.date, record]));
-  const today = localDateKey(new Date());
-  const headings = attendanceWeekdays.map(day => `<span class="weekday">${day}</span>`).join('');
-  const blanks = Array.from({ length: firstDay }, () => '<span class="calendar-empty" aria-hidden="true"></span>').join('');
-  const days = Array.from({ length: daysInMonth }, (_, index) => {
-    const date = `${shownYear}-${String(shownMonth + 1).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`;
-    const record = recordDates.get(date);
-    const classes = ['calendar-day'];
-    if (record) classes.push('marked', record.timeOut ? 'has-attendance' : 'in-progress');
-    if (date === today) classes.push('today');
-    if (date === selectedAttendanceDate) classes.push('selected');
-    const attendanceLabel = record ? (record.timeOut ? 'Present' : 'Time in recorded, time out pending') : 'No attendance recorded';
-    return `<button type="button" class="${classes.join(' ')}" data-attendance-date="${date}" aria-label="${date}: ${attendanceLabel}" aria-pressed="${date === selectedAttendanceDate}">${index + 1}${record ? '<i aria-hidden="true"></i>' : ''}</button>`;
-  }).join('');
-  calendar.innerHTML = headings + blanks + days;
-}
-
-function updateAttendanceDetail(prefix, date, record) {
-  const selected = document.getElementById(`${prefix}-selected-date`);
-  if (!selected) return;
-  selected.textContent = new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-  const hours = attendanceMinutes(record);
-  const totalHours = hours / 60;
-  const set = (suffix, text) => { const element = document.getElementById(`${prefix}-${suffix}`); if (element) element.textContent = text; };
-  set('time-in', formatAttendanceTime(record?.timeIn));
-  set('time-out', formatAttendanceTime(record?.timeOut));
-  if (prefix === 'attendance') {
-    set('selected-hours', record?.timeOut ? formatWorkedTime(hours) : record?.timeIn ? 'In progress' : '—');
-    set('selected-pay', record?.timeOut ? formatAttendanceMoney(totalHours * STAFF_HOURLY_RATE) : '—');
-  } else {
-    set('hours', record?.timeOut ? formatWorkedTime(hours) : record?.timeIn ? 'In progress' : '—');
-  }
-}
-
-function renderStaffAttendance() {
-  const monthRecords = getStaffMonthRecords();
-  const completeMinutes = monthRecords.reduce((total, record) => total + attendanceMinutes(record), 0);
-  const earned = completeMinutes / 60 * STAFF_HOURLY_RATE;
-  const setText = (id, value) => { const element = document.getElementById(id); if (element) element.textContent = value; };
-  const todayRecord = attendanceRecords.get(`${STAFF_ATTENDANCE_ID}:${localDateKey(new Date())}`);
-  setText('staff-today-status', todayRecord?.timeOut ? 'Present' : todayRecord?.timeIn ? 'In progress' : 'No record');
-  setText('staff-today-time', todayRecord?.timeIn ? `Time in ${formatAttendanceTime(todayRecord.timeIn)}${todayRecord.timeOut ? ` · Time out ${formatAttendanceTime(todayRecord.timeOut)}` : ''}` : 'No time entry today');
-  setText('attendance-present-count', `${monthRecords.length} day${monthRecords.length === 1 ? '' : 's'}`);
-  setText('attendance-hours-count', formatWorkedTime(completeMinutes));
-  setText('attendance-earned-pay', formatAttendanceMoney(earned));
-  renderAttendanceCalendar('calendar', 'month-label');
-  renderAttendanceCalendar('attendance-calendar', 'attendance-month-label');
-  const selectedRecord = attendanceRecords.get(`${STAFF_ATTENDANCE_ID}:${selectedAttendanceDate}`);
-  updateAttendanceDetail('overview', selectedAttendanceDate, selectedRecord);
-  updateAttendanceDetail('attendance', selectedAttendanceDate, selectedRecord);
-
-  const log = document.getElementById('staff-attendance-log');
-  if (log) {
-    log.innerHTML = monthRecords.length ? [...monthRecords].reverse().map(record => {
-      const minutes = attendanceMinutes(record);
-      const status = record.timeOut ? 'Present' : 'In progress';
-      return `<tr><td>${new Date(`${record.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td><td>${formatAttendanceTime(record.timeIn)}</td><td>${formatAttendanceTime(record.timeOut)}</td><td>${record.timeOut ? formatWorkedTime(minutes) : 'In progress'}</td><td><span class="status-pill ${record.timeOut ? 'status-paid' : 'status-pending'}">${status}</span></td></tr>`;
-    }).join('') : '<tr><td colspan="5" class="attendance-empty">No attendance records for this month yet.</td></tr>';
-  }
-  renderStaffSalary();
-}
-
-function renderStaffSalary() {
-  const records = getStaffMonthRecords();
-  const totalMinutes = records.reduce((total, record) => total + attendanceMinutes(record), 0);
-  const earned = totalMinutes / 60 * STAFF_HOURLY_RATE;
-  let advances = [];
-  try { advances = JSON.parse(localStorage.getItem('integrain-salary-requests')) || []; } catch { advances = []; }
-  const currentMonth = localDateKey(new Date()).slice(0, 7);
-  const advanceAmount = advances.filter(request => request.employeeName === 'Maria Reyes' && request.status === 'approved' && String(request.approvedAt || '').slice(0, 7) === currentMonth)
-    .reduce((sum, request) => sum + Number(request.amount || 0), 0);
-  const values = {
-    'staff-total-earned-pay': formatAttendanceMoney(earned),
-    'staff-earned-pay': formatAttendanceMoney(earned),
-    'salary-hours-worked': formatWorkedTime(totalMinutes),
-    'salary-hourly-rate': formatAttendanceMoney(STAFF_HOURLY_RATE),
-    'salary-earned-basic': formatAttendanceMoney(earned),
-    'salary-advance-deduction': formatAttendanceMoney(advanceAmount),
-    'salary-estimated-net': formatAttendanceMoney(Math.max(0, earned - advanceAmount))
+  const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+  const api = async (url, options = {}) => {
+    const headers = { Accept: 'application/json', ...(options.headers || {}) };
+    if (options.body) headers['Content-Type'] = 'application/json';
+    if (options.method && options.method !== 'GET') headers['X-CSRF-TOKEN'] = csrf();
+    const targetUrl = typeof window.integrainUrl === 'function' ? window.integrainUrl(url) : url;
+    const response = await fetch(targetUrl, { credentials: 'same-origin', ...options, headers });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || 'The server could not complete this request.');
+    return result;
   };
-  Object.entries(values).forEach(([id, value]) => { const element = document.getElementById(id); if (element) element.textContent = value; });
-}
+  const money = value => `â‚±${Number(value || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const formatTime = value => {
+    if (!value) return 'â€”';
+    const [hour, minute] = String(value).split(':').map(Number);
+    let hour12 = '12-hour';
+    try { hour12 = JSON.parse(localStorage.getItem('integrain-settings'))?.timeFormat || hour12; } catch { /* Keep the default format. */ }
+    return new Date(2000, 0, 1, hour || 0, minute || 0).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', hour12: hour12 !== '24-hour' });
+  };
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const dateKey = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const attendanceDays = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  const today = new Date();
+  let shownMonth = today.getMonth();
+  let shownYear = today.getFullYear();
+  let selectedDate = dateKey(today);
+  let profile;
+  let attendance = [];
+  let transactions = [];
+  let requests = [];
+  let payslips = [];
 
-function shiftAttendanceMonth(delta) {
-  const month = new Date(shownYear, shownMonth + delta, 1);
-  shownYear = month.getFullYear();
-  shownMonth = month.getMonth();
-  selectedAttendanceDate = `${shownYear}-${String(shownMonth + 1).padStart(2, '0')}-01`;
-  renderStaffAttendance();
-}
-
-renderStaffAttendance();
-document.getElementById('prev-month').addEventListener('click', () => shiftAttendanceMonth(-1));
-document.getElementById('next-month').addEventListener('click', () => shiftAttendanceMonth(1));
-document.getElementById('attendance-prev-month').addEventListener('click', () => shiftAttendanceMonth(-1));
-document.getElementById('attendance-next-month').addEventListener('click', () => shiftAttendanceMonth(1));
-document.addEventListener('click', event => {
-  const day = event.target.closest('[data-attendance-date]');
-  if (!day) return;
-  selectedAttendanceDate = day.dataset.attendanceDate;
-  renderStaffAttendance();
-});
-window.addEventListener('attendance-records-updated', renderStaffAttendance);
-document.getElementById('request-advance').addEventListener('click', () => {
-  const amountField = document.getElementById('advance-amount');
-  const reasonField = document.getElementById('advance-reason');
-  const amount = Number(amountField.value);
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 12000) {
-    window.toast('Enter an amount between ₱1 and ₱12,000.');
-    amountField.focus();
+  try {
+    [profile, attendance, transactions, requests, payslips] = await Promise.all([
+      api('/api/staff/profile'), api('/api/staff/attendance'), api('/api/staff/payroll'), api('/api/staff/pay-requests'), api('/api/staff/payslips')
+    ]);
+  } catch (error) {
+    const log = page.querySelector('#staff-attendance-log');
+    if (log) log.innerHTML = `<tr><td colspan="5">${escape(error.message)}</td></tr>`;
     return;
   }
-  if (!reasonField.value.trim()) {
-    window.toast('Enter a reason for the request.');
-    reasonField.focus();
-    return;
+  const employeeName = profile.name;
+  const dailyRate = Number(profile.daily_rate || 0);
+  const workHours = Number(profile.work_hours_per_day || 8);
+  const overtimeMultiplier = Number(profile.overtime_multiplier || 1);
+  const fullName = employeeName.split(/\s+/);
+  const initials = fullName.slice(0, 2).map(part => part[0]?.toUpperCase() || '').join('');
+  page.querySelectorAll('[data-profile-role="staff"]').forEach(element => {
+    const name = element.querySelector('[data-profile-name]');
+    const badge = element.querySelector('[data-profile-initials]');
+    if (name) name.textContent = employeeName;
+    if (badge) badge.textContent = initials;
+  });
+  const heading = page.querySelector('#staff-heading');
+  if (heading) heading.innerHTML = `Good morning, ${escape(fullName[0] || employeeName)} <span>â˜€</span>`;
+
+  const avatar = page.querySelector('#staff-avatar');
+  if (avatar) avatar.textContent = initials || 'ST';
+  const dateHeading = page.querySelector('#staff-date');
+  if (dateHeading) dateHeading.textContent = today.toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+
+  const monthRows = () => attendance.filter(row => {
+    const date = String(row.attendance_date || '');
+    return date.startsWith(`${shownYear}-${String(shownMonth + 1).padStart(2, '0')}-`);
+  });
+  const workedMinutes = row => Math.max(0, Math.round(Number(row.hours_worked || 0) * 60));
+  const duration = minutes => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+  const dateLabel = value => new Date(`${value}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+  const transactionDate = row => row.txn_date || row['DATE(requested_at)'] || row.requested_at;
+  const transactionAmount = row => Number(row.amount || 0);
+
+  function drawCalendar(id, labelId) {
+    const calendar = page.querySelector(`#${id}`);
+    const label = page.querySelector(`#${labelId}`);
+    if (!calendar || !label) return;
+    const firstDay = new Date(shownYear, shownMonth, 1).getDay();
+    const count = new Date(shownYear, shownMonth + 1, 0).getDate();
+    label.textContent = new Date(shownYear, shownMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const records = new Map(monthRows().map(row => [String(row.attendance_date), row]));
+    const gaps = Array.from({ length: firstDay }, () => '<span class="calendar-empty" aria-hidden="true"></span>').join('');
+    const days = Array.from({ length: count }, (_, i) => {
+      const date = `${shownYear}-${String(shownMonth + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
+      const row = records.get(date);
+      const classes = ['calendar-day'];
+      if (row) classes.push('marked', row.time_out ? 'has-attendance' : 'in-progress');
+      if (date === dateKey(new Date())) classes.push('today');
+      if (date === selectedDate) classes.push('selected');
+      return `<button type="button" class="${classes.join(' ')}" data-attendance-date="${date}" aria-label="${date}${row ? `: ${escape(row.attendance_status)}` : ': No record'}" aria-pressed="${date === selectedDate}">${i + 1}${row ? '<i aria-hidden="true"></i>' : ''}</button>`;
+    }).join('');
+    calendar.innerHTML = attendanceDays.map(day => `<span class="weekday">${day}</span>`).join('') + gaps + days;
   }
-  const request = { id: `advance-${Date.now()}`, employeeName: 'Maria Reyes', amount, reason: reasonField.value.trim(), createdAt: new Date().toISOString(), status: 'pending' };
-  let requests = [];
-  try { requests = JSON.parse(localStorage.getItem('integrain-salary-requests')) || []; } catch { requests = []; }
-  requests.unshift(request);
-  try { localStorage.setItem('integrain-salary-requests', JSON.stringify(requests)); }
-  catch { window.toast('The request could not be saved in browser storage.'); return; }
-  refreshStaffAdvanceStatus();
-  amountField.value = '';
-  reasonField.value = '';
-  window.toast('Salary advance request submitted.');
-});
 
-function refreshStaffAdvanceStatus() {
-  const statusElement = document.getElementById('staff-request-status');
-  if (!statusElement) return;
-  let requests = [];
-  try { requests = JSON.parse(localStorage.getItem('integrain-salary-requests')) || []; } catch { requests = []; }
-  const request = requests.find(item => item.employeeName === 'Maria Reyes');
-  if (!request) { statusElement.innerHTML = '<span>No request yet.</span>'; return; }
-  const statusLabel = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' }[request.status] || 'Pending';
-  const statusClass = request.status === 'approved' ? 'status-paid' : request.status === 'rejected' ? 'status-absent' : 'status-pending';
-  statusElement.innerHTML = `<span class="status-pill ${statusClass}">${statusLabel}</span><span>Advance request · ₱ ${Number(request.amount).toLocaleString('en-PH')} · ${new Date(request.createdAt).toLocaleDateString('en-PH')}</span>`;
-}
+  function updateDetail(prefix, row) {
+    const date = row?.attendance_date || selectedDate;
+    const label = page.querySelector(`#${prefix}-selected-date`);
+    if (label) label.textContent = new Date(`${date}T00:00:00`).toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    const set = (suffix, value) => { const node = page.querySelector(`#${prefix}-${suffix}`); if (node) node.textContent = value; };
+    set('time-in', formatTime(row?.time_in));
+    set('time-out', formatTime(row?.time_out));
+    const minutes = row ? workedMinutes(row) : 0;
+    if (prefix === 'attendance') {
+      set('selected-hours', row?.time_out ? duration(minutes) : row?.time_in ? 'In progress' : 'â€”');
+      set('selected-pay', row?.time_out ? money((minutes / 60) * dailyRate / workHours) : 'â€”');
+    } else set('hours', row?.time_out ? duration(minutes) : row?.time_in ? 'In progress' : 'â€”');
+  }
 
-window.staffPortal = { renderStaffAttendance, renderStaffSalary, refreshStaffAdvanceStatus };
-});
+  function renderAttendance() {
+    const rows = monthRows();
+    const minutes = rows.reduce((sum, row) => sum + workedMinutes(row), 0);
+    const payableDays = rows.reduce((sum, row) => sum + (row.attendance_status === 'Half-Day' ? 0.5 : ['Present', 'Late'].includes(row.attendance_status) ? 1 : 0), 0);
+    const earned = payableDays * dailyRate;
+    const set = (id, value) => { const node = page.querySelector(`#${id}`); if (node) node.textContent = value; };
+    const todayRow = attendance.find(row => String(row.attendance_date) === dateKey(new Date()));
+    set('staff-today-status', todayRow?.attendance_status || 'No record');
+    set('staff-today-time', todayRow ? `Time in ${formatTime(todayRow.time_in)}${todayRow.time_out ? ` Â· Time out ${formatTime(todayRow.time_out)}` : ''}` : 'No time entry today');
+    set('attendance-present-count', `${payableDays} day${payableDays === 1 ? '' : 's'}`);
+    set('attendance-hours-count', duration(minutes));
+    set('attendance-earned-pay', money(earned));
+    drawCalendar('calendar', 'month-label');
+    drawCalendar('attendance-calendar', 'attendance-month-label');
+    const selected = attendance.find(row => String(row.attendance_date) === selectedDate);
+    updateDetail('overview', selected);
+    updateDetail('attendance', selected);
+    const log = page.querySelector('#staff-attendance-log');
+    if (log) log.innerHTML = rows.length ? [...rows].reverse().map(row => `<tr><td>${dateLabel(row.attendance_date)}</td><td>${formatTime(row.time_in)}</td><td>${formatTime(row.time_out)}</td><td>${row.time_out ? duration(workedMinutes(row)) : 'In progress'}</td><td><span class="status-pill ${row.time_out ? 'status-paid' : 'status-pending'}">${escape(row.attendance_status)}</span></td></tr>`).join('') : '<tr><td colspan="5" class="attendance-empty">No attendance records for this month yet.</td></tr>';
+    const overtimeHours = rows.reduce((sum, row) => sum + (['Present', 'Late', 'Half-Day'].includes(row.attendance_status) ? Number(row.overtime_hours || 0) : 0), 0);
+    renderSalary(earned, minutes, payableDays, overtimeHours);
+  }
+
+  function renderRequests() {
+    const pending = requests.filter(request => request.status === 'Pending').length;
+    const count = page.querySelector('#staff-pending');
+    if (count) count.textContent = String(pending);
+    const status = page.querySelector('#staff-request-status');
+    const latest = requests[0];
+    if (status) status.innerHTML = latest
+      ? `<span class="status-pill ${latest.status === 'Approved' ? 'status-paid' : latest.status === 'Rejected' ? 'status-absent' : 'status-pending'}">${escape(latest.status)}</span><span>${escape(latest.request_type)} · ${money(latest.amount)} · ${dateLabel(String(latest.requested_at).slice(0, 10))}</span>`
+      : '<span>No request yet.</span>';
+    const list = page.querySelector('#staff-request-list');
+    if (list) list.innerHTML = requests.length ? requests.map(request => `<tr><td>${escape(request.request_type)}</td><td>${money(request.amount)}</td><td>${escape(request.reason || '—')}</td><td>${dateLabel(String(request.requested_at).slice(0, 10))}</td><td><span class="status-pill ${request.status === 'Approved' ? 'status-paid' : request.status === 'Rejected' ? 'status-absent' : 'status-pending'}">${escape(request.status)}</span></td><td>${escape(request.admin_remarks || '—')}</td></tr>`).join('') : '<tr><td colspan="6">No salary requests yet.</td></tr>';
+  }
+
+  function renderSalary(earned, minutes, payableDays, overtimeHours) {
+    const overtimePay = overtimeHours * (dailyRate / workHours) * overtimeMultiplier;
+    const set = (id, value) => { const node = page.querySelector(`#${id}`); if (node) node.textContent = value; };
+    set('staff-total-earned-pay', money(earned + overtimePay));
+    set('staff-earned-pay', money(earned + overtimePay));
+    set('salary-stat-rate', money(dailyRate));
+    set('salary-stat-advance', money(profile.outstanding_advance));
+    set('salary-days', String(payableDays));
+    set('salary-daily-rate', money(dailyRate));
+    set('salary-earned-basic', money(earned));
+    set('salary-ot-hours', String(overtimeHours));
+    set('salary-ot-pay', money(overtimePay));
+    set('salary-estimated-gross', money(earned + overtimePay));
+    set('staff-basic-monthly', money(dailyRate * 22));
+    set('staff-allowance', money(0));
+    set('staff-last-net-pay', money(payslips.find(row => row.payment_status === 'Released')?.net_pay || 0));
+    const note = page.querySelector('#attendance-pay-note');
+    if (note) note.textContent = `Estimated hourly rate: ${money(dailyRate / workHours)} (${money(dailyRate)} daily rate ÷ ${workHours} hours).`;
+  }
+
+  function renderTransactions() {
+    const list = page.querySelector('#staff-transactions-list');
+    const recentList = page.querySelector('#staff-recent-transactions-list');
+    const count = page.querySelector('#staff-transaction-count');
+    if (count) count.textContent = `${transactions.length} record${transactions.length === 1 ? '' : 's'}`;
+    const rows = transactions.map(row => ({
+      type: row.txn_type || row.request_type || 'Transaction',
+      date: transactionDate(row),
+      details: row.reason || (row.txn_type === 'Salary' ? 'Payroll transaction' : '—'),
+      status: row.txn_status || row.request_status || 'Recorded',
+      amount: transactionAmount(row),
+    }));
+    if (list) list.innerHTML = rows.length ? rows.map(row => `<tr><td>${escape(row.type)}</td><td>${escape(row.details)}</td><td>${row.date ? dateLabel(String(row.date).slice(0, 10)) : '—'}</td><td class="amount-positive">${money(row.amount)}</td><td><span class="status-pill ${row.status === 'Released' || row.status === 'Approved' ? 'status-paid' : 'status-pending'}">${escape(row.status)}</span></td></tr>`).join('') : '<tr><td colspan="5">No salary transactions yet.</td></tr>';
+    if (recentList) recentList.innerHTML = rows.length ? rows.slice(0, 4).map(row => `<tr><td><i class="row-dot green-dot"></i> ${escape(row.type)}</td><td>${money(row.amount)}</td><td>${row.date ? dateLabel(String(row.date).slice(0, 10)) : '—'}</td></tr>`).join('') : '<tr><td colspan="3">No salary transactions yet.</td></tr>';
+  }
+
+  function renderPayslips() {
+    const list = page.querySelector('#staff-payslip-list');
+    const selector = page.querySelector('#request-payslip');
+    if (list) list.innerHTML = payslips.length ? payslips.map(row => `<tr><td>${dateLabel(row.period_start)} – ${dateLabel(row.period_end)}</td><td>${Number(row.days_worked).toLocaleString('en-PH')}</td><td>${money(row.gross_pay)}</td><td>${money(Number(row.holiday_pay || 0) + Number(row.adjustments_total || 0))}</td><td>${money(row.advance_deduction)}</td><td>${money(row.net_pay)}</td><td><span class="status-pill ${row.payment_status === 'Released' ? 'status-paid' : 'status-pending'}">${escape(row.payment_status)}</span></td></tr>`).join('') : '<tr><td colspan="7">No payslips recorded yet.</td></tr>';
+    if (selector) {
+      const computed = payslips.filter(row => row.payment_status === 'Computed' && Number(row.net_pay) > 0);
+      selector.innerHTML = computed.length ? computed.map(row => `<option value="${Number(row.transaction_id)}">${dateLabel(row.period_start)} – ${dateLabel(row.period_end)} · ${money(row.net_pay)}</option>`).join('') : '<option value="">No computed salary is available</option>';
+      const salaryOption = page.querySelector('#request-type option[value="Salary Request"]');
+      if (salaryOption) salaryOption.disabled = computed.length === 0;
+    }
+  }
+
+  function renderRequestType() {
+    const type = page.querySelector('#request-type')?.value || 'Paycheck Advance';
+    const advanceFields = page.querySelector('#request-advance-fields');
+    const salaryFields = page.querySelector('#request-salary-fields');
+    if (advanceFields) advanceFields.hidden = type !== 'Paycheck Advance';
+    if (salaryFields) salaryFields.hidden = type !== 'Salary Request';
+  }
+  function shiftMonth(delta) {
+    const month = new Date(shownYear, shownMonth + delta, 1);
+    shownYear = month.getFullYear();
+    shownMonth = month.getMonth();
+    selectedDate = `${shownYear}-${String(shownMonth + 1).padStart(2, '0')}-01`;
+    renderAttendance();
+  }
+
+  const prev = page.querySelector('#prev-month');
+  const next = page.querySelector('#next-month');
+  const attendancePrev = page.querySelector('#attendance-prev-month');
+  const attendanceNext = page.querySelector('#attendance-next-month');
+  prev?.addEventListener('click', () => shiftMonth(-1));
+  next?.addEventListener('click', () => shiftMonth(1));
+  attendancePrev?.addEventListener('click', () => shiftMonth(-1));
+  attendanceNext?.addEventListener('click', () => shiftMonth(1));
+  page.addEventListener('click', event => {
+    const day = event.target.closest('[data-attendance-date]');
+    if (!day) return;
+    selectedDate = day.dataset.attendanceDate;
+    renderAttendance();
+  });
+
+  const amountField = page.querySelector('#advance-amount');
+  const reasonField = page.querySelector('#advance-reason');
+  page.querySelector('#request-type')?.addEventListener('change', renderRequestType);
+  page.querySelector('#request-advance')?.addEventListener('click', async () => {
+    const type = page.querySelector('#request-type')?.value || 'Paycheck Advance';
+    const amount = Number(amountField?.value);
+    const transactionId = Number(page.querySelector('#request-payslip')?.value || 0);
+    const reason = reasonField.value.trim();
+    if (type === 'Paycheck Advance' && (!Number.isFinite(amount) || amount <= 0)) { window.toast('Enter an advance amount greater than zero.'); amountField.focus(); return; }
+    if (type === 'Salary Request' && transactionId < 1) { window.toast('Choose a computed salary record.'); return; }
+    if (!reason) { window.toast('Enter a reason for the request.'); reasonField.focus(); return; }
+    const button = page.querySelector('#request-advance');
+    button.disabled = true;
+    try {
+      await api('/api/staff/pay-requests', { method: 'POST', body: JSON.stringify({ request_type: type, amount: type === 'Paycheck Advance' ? amount : null, payroll_transaction_id: type === 'Salary Request' ? transactionId : null, reason }) });
+      [requests, transactions, payslips] = await Promise.all([api('/api/staff/pay-requests'), api('/api/staff/payroll'), api('/api/staff/payslips')]);
+      if (amountField) amountField.value = '';
+      reasonField.value = '';
+      renderRequests();
+      renderTransactions();
+      renderPayslips();
+      renderAttendance();
+      renderRequestType();
+      window.toast(type === 'Salary Request' ? 'Salary release request submitted.' : 'Salary advance request submitted.');
+    } catch (error) { window.toast(error.message); }
+    finally { button.disabled = false; }
+  });
+
+  renderRequests();
+  renderTransactions();
+  renderPayslips();
+  renderRequestType();
+  renderAttendance();
+  window.staffPortal = {
+    renderStaffAttendance: renderAttendance,
+    renderStaffSalary: renderAttendance,
+    refreshStaffAdvanceStatus: async () => { try { [requests, payslips] = await Promise.all([api('/api/staff/pay-requests'), api('/api/staff/payslips')]); renderRequests(); renderPayslips(); renderAttendance(); } catch (error) { window.toast(error.message); } }
+  };
+};

@@ -352,6 +352,10 @@ body.portal-view #admin-page .sidebar .side-bottom { margin-top: auto; }
     flex-direction: column
 }
 
+.login-form[hidden] {
+    display: none;
+}
+
 .login-form h2 {
     font: 700 25px 'Playfair Display', serif;
     color: var(--green);

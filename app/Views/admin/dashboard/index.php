@@ -2,21 +2,21 @@
   <div class="stats-grid admin-stats">
     <article class="stat-card">
       <div class="stat-icon green">&#9811;</div>
-      <div><small>Total employees</small><strong>12</strong><em class="positive">↑ 2 from last month</em>
+      <div><small>Total employees</small><strong id="dashboard-total-employees">0</strong><em class="positive">Active employees</em>
       </div>
     </article>
     <article class="stat-card">
       <div class="stat-icon blue">&#9635;</div>
-      <div><small>Today's attendance</small><strong>10 / 12</strong><em>83% present</em></div>
+      <div><small>Today's attendance</small><strong id="dashboard-attendance-count">0 / 0</strong><em id="dashboard-attendance-rate">0% present</em></div>
     </article>
     <article class="stat-card">
       <div class="stat-icon orange">&#9819;</div>
-      <div><small>Pending applicants</small><strong>3</strong><em><a href="#" data-admin="applicants">View
+      <div><small>Pending applicants</small><strong id="dashboard-pending-applicants">0</strong><em><a href="#" data-admin="applicants">View
             applicants →</a></em></div>
     </article>
     <article class="stat-card">
       <div class="stat-icon violet">&#9633;</div>
-      <div><small>Payroll transactions</small><strong>₱ 48,500</strong><em>This month</em></div>
+      <div><small>Payroll transactions</small><strong id="dashboard-payroll-total">0.00</strong><em>This month</em></div>
     </article>
   </div>
   <div class="admin-columns">
@@ -68,13 +68,13 @@
       </div>
       <div class="payroll-body">
         <div class="donut">
-          <div><b>₱48,500</b><small>Total payroll</small></div>
+          <div><b id="dashboard-payroll-donut">0.00</b><small>Total payroll</small></div>
         </div>
         <ul class="payroll-legend">
-          <li><i class="c1"></i>Salaries <b>72%</b></li>
-          <li><i class="c2"></i>Overtime <b>12%</b></li>
-          <li><i class="c3"></i>Deductions <b>8%</b></li>
-          <li><i class="c4"></i>Others <b>8%</b></li>
+          <li><i class="c1"></i>Base pay <b data-payroll-part="basic">0%</b></li>
+          <li><i class="c2"></i>Overtime <b data-payroll-part="overtime">0%</b></li>
+          <li><i class="c3"></i>Holiday <b data-payroll-part="holiday">0%</b></li>
+          <li><i class="c4"></i>Deductions <b data-payroll-part="deductions">0%</b></li>
         </ul>
       </div>
     </article>
@@ -94,28 +94,7 @@
               <th>Date</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td><i class="row-dot green-dot"></i> Salary</td>
-              <td>₱ 12,000</td>
-              <td>09/12/2026</td>
-            </tr>
-            <tr>
-              <td><i class="row-dot blue-dot"></i> Cash in</td>
-              <td>₱ 2,500</td>
-              <td>09/11/2026</td>
-            </tr>
-            <tr>
-              <td><i class="row-dot green-dot"></i> Salary</td>
-              <td>₱ 12,000</td>
-              <td>09/11/2026</td>
-            </tr>
-            <tr>
-              <td><i class="row-dot orange-dot"></i> Cash out</td>
-              <td>₱ 1,200</td>
-              <td>09/09/2026</td>
-            </tr>
-          </tbody>
+          <tbody id="dashboard-recent-transactions"><tr><td colspan="3">Loading transactions</td></tr></tbody>
         </table>
       </div>
     </article>
