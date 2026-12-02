@@ -61,7 +61,7 @@ window.initializeStaffPortal = async function initializeStaffPortal() {
   const avatar = page.querySelector('#staff-avatar');
   if (avatar) avatar.textContent = initials || 'ST';
   const dateHeading = page.querySelector('#staff-date');
-  if (dateHeading) dateHeading.textContent = today.toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  if (dateHeading) dateHeading.textContent = new Intl.DateTimeFormat('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' }).format(new Date());
 
   const monthRows = () => attendance.filter(row => {
     const date = String(row.attendance_date || '');

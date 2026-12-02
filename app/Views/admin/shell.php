@@ -12,7 +12,7 @@
               <use href="#icon-dashboard" xlink:href="#icon-dashboard" />
             </svg><span>Dashboard</span></button><button class="side-link" data-admin="employees"><svg class="nav-icon">
               <use href="#icon-users" xlink:href="#icon-users" />
-            </svg><span>Employees</span></button><button class="side-link" data-admin="attendance"><svg
+          </svg><span>Employees</span></button><button class="side-link" data-admin="inactive-staffs"><svg class="nav-icon"><use href="#icon-users" xlink:href="#icon-users" /></svg><span>Inactive Staffs</span></button><button class="side-link" data-admin="attendance"><svg
               class="nav-icon">
               <use href="#icon-clock" xlink:href="#icon-clock" />
             </svg><span>Attendance</span></button><button class="side-link" data-admin="products"><svg class="nav-icon">
@@ -46,7 +46,7 @@
         </aside>
         <div class="portal-content">
           <div class="portal-heading">
-            <div><span class="eyebrow">Tuesday, October 4, 2026</span>
+            <div><span class="eyebrow"><?= esc(date('l, F j, Y')) ?></span>
               <h1 id="admin-heading">Dashboard</h1>
               <p>Here's what's happening at your store today.</p>
             </div><button class="avatar">JB</button>

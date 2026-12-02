@@ -12,7 +12,7 @@ class ProductController extends BaseController
 {
     public function index(): ResponseInterface
     {
-        $rows = (new ProductModel())->catalogue();
+        $rows = (new ProductModel())->catalogue(trim((string) $this->request->getGet('q')));
         $products = array_map(static fn (array $row): array => [
             'id' => (int) $row['product_id'],
             'name' => $row['product_name'],

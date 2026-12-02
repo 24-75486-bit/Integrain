@@ -4,7 +4,7 @@
     <?= view('staff/dashboard/partials/sidebar') ?>
     <div class="portal-content">
       <div class="portal-heading">
-        <div><span class="eyebrow" id="staff-date"></span>
+        <div><span class="eyebrow" id="staff-date"><?= esc(date('l, F j, Y')) ?></span>
           <h1 id="staff-heading">Staff dashboard</h1>
           <p id="staff-subheading">Here is your personal overview.</p>
         </div><button class="avatar" id="staff-avatar">ST</button>

@@ -31,6 +31,7 @@
   </form>
 
   <div class="table-wrap">
+    <label class="module-search">Search products<input type="search" id="product-search" placeholder="Product name, category, or description" autocomplete="off"></label>
     <table class="product-admin-table">
       <thead>
         <tr>

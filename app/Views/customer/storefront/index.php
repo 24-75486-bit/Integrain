@@ -47,4 +47,44 @@
             referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
         </div>
       </section>
+      <section class="home-application" id="apply" aria-labelledby="home-application-title">
+        <div class="home-application-heading">
+          <span class="eyebrow">Grow with our team</span>
+          <h2 id="home-application-title">Apply to join us</h2>
+          <p>Complete the form below and our team will review your application.</p>
+        </div>
+        <form id="home-application-form" class="home-application-form">
+          <label class="application-field application-field-wide">Full Name
+            <input name="full_name" type="text" required maxlength="120" pattern=".*\s+.*" autocomplete="name" placeholder="Juan Dela Cruz" title="Enter your first and last name.">
+          </label>
+          <label class="application-field">Email Address
+            <input name="email" type="email" required maxlength="100" autocomplete="email" placeholder="example@gmail.com">
+          </label>
+          <label class="application-field">Phone Number
+            <input name="phone" type="tel" required maxlength="20" autocomplete="tel" pattern="[0-9+(). -]{7,20}" placeholder="e.g. 0912-345-6789">
+          </label>
+          <label class="application-field">Position
+            <select name="opening_id" required>
+              <option value="">Select an available position</option>
+              <?php foreach (($openPositions ?? []) as $opening): ?>
+                <option value="<?= (int) $opening['opening_id'] ?>"><?= esc($opening['description']) ?></option>
+              <?php endforeach ?>
+              <?php if (empty($openPositions)): ?>
+                <option value="" disabled>No positions are currently available</option>
+              <?php endif ?>
+            </select>
+          </label>
+          <label class="application-field">Birthday
+            <input name="birth_date" type="date" required max="<?= esc(date('Y-m-d')) ?>" autocomplete="bday">
+          </label>
+          <label class="application-field">Age
+            <input name="age" type="number" readonly required placeholder="Auto-calculated from birthday" aria-describedby="application-age-help">
+            <small id="application-age-help">Calculated automatically from your birthday.</small>
+          </label>
+          <div class="application-field application-field-wide home-application-actions">
+            <button class="button" type="submit">Submit Application <span>&#8594;</span></button>
+            <p id="home-application-message" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+      </section>
     </section>

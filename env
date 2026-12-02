@@ -72,4 +72,13 @@
 
 # logger.threshold = 4
 
-# Password reset email uses Gmail SMTP; set email.SMTPPass in your local .env file.
+# SMTP notifications use these settings from your local .env file. Keep all secrets out of source control.
+email.fromEmail = 'integrain02@gmail.com'
+email.fromName = 'Integrain Portal'
+email.SMTPHost = 'smtp.gmail.com'
+email.SMTPUser = 'integrain02@gmail.com'
+email.SMTPPass = ''
+email.SMTPPort = 587
+email.SMTPCrypto = 'tls'
+# Optional: set encryption.key to a long random secret. If omitted, the app creates a private key in writable/.
+# encryption.key = ''

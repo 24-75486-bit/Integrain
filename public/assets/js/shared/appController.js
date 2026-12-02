@@ -26,6 +26,11 @@ function activateUser(email, role) {
   const avatar = document.querySelector(`#${role}-page .portal-heading .avatar`);
   if (avatar) avatar.textContent = currentUser.initials;
 }
+function currentAppPath() {
+  const rootPath = document.querySelector('meta[name="app-root-path"]')?.content || '';
+  const path = window.location.pathname;
+  return rootPath && path.startsWith(`${rootPath}/`) ? path.slice(rootPath.length) : path;
+}
 
 function openSettings(trigger) {
   settingsTrigger = trigger;
@@ -62,7 +67,7 @@ function scrollPageToTop() {
   requestAnimationFrame(() => { root.style.scrollBehavior = previousScrollBehavior; });
 }
 
-function showPage(name, staffAlreadyLoaded = false) {
+function showPage(name, staffAlreadyLoaded = false, adminModule = 'overview') {
   const view = document.querySelector(`[data-view="${name}"]`);
   if (!view) {
     if (name === 'staff' && typeof window.loadStaffView === 'function') {
@@ -80,10 +85,32 @@ function showPage(name, staffAlreadyLoaded = false) {
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p === view));
   document.querySelectorAll('.nav-link').forEach(a => a.classList.toggle('active', a.dataset.page === name));
   document.querySelector('.top-nav').classList.remove('open'); document.querySelector('.menu-toggle').setAttribute('aria-expanded', 'false');
-  if (name === 'admin') loadAdminModule('overview');
+  if (name === 'admin') {
+    document.querySelectorAll('[data-admin].side-link').forEach(link => link.classList.toggle('selected', (link.dataset.admin === 'overview' ? 'dashboard' : link.dataset.admin) === adminModule));
+    loadAdminModule(adminModule);
+  }
   if (name === 'staff' && !staffAlreadyLoaded && typeof window.loadStaffView === 'function') window.loadStaffView();
   scrollPageToTop();
   requestAnimationFrame(scrollPageToTop);
+}
+function selectStaffSection(section) {
+  const labels = {
+    overview: ['Good morning, Maria', 'Here is your personal overview.'],
+    transactions: ['My Transactions', 'Review your salary, bonus, and deduction history.'],
+    attendance: ['My Attendance', 'Your work days and time records at a glance.'],
+    salary: ['Salary & Requests', 'Review your pay and manage salary advance requests.']
+  };
+  if (!labels[section]) section = 'overview';
+  document.querySelectorAll('#staff-page [data-staff-view]').forEach(view => { view.hidden = view.dataset.staffView !== section; });
+  document.querySelectorAll('#staff-page [data-staff].side-link').forEach(link => {
+    const selected = link.dataset.staff === section;
+    link.classList.toggle('selected', selected);
+    link.setAttribute('aria-current', selected ? 'page' : 'false');
+  });
+  document.getElementById('staff-heading').textContent = labels[section][0];
+  document.getElementById('staff-subheading').textContent = labels[section][1];
+  if (section === 'attendance') window.staffPortal.renderStaffAttendance();
+  if (section === 'salary') { window.staffPortal.refreshStaffAdvanceStatus(); window.staffPortal.renderStaffSalary(); }
 }
 window.addEventListener('pageshow', scrollPageToTop);
 function openLogin() {
@@ -118,6 +145,13 @@ document.addEventListener('click', async e => {
     return;
   }
   const login = e.target.closest('[data-login]'); if (login) { openLogin(); return; }
+  const applyNav = e.target.closest('[data-apply-nav]'); if (applyNav) {
+    e.preventDefault();
+    showPage('home');
+    document.querySelectorAll('.top-nav .nav-link').forEach(link => link.classList.toggle('active', link === applyNav));
+    requestAnimationFrame(() => document.getElementById('apply')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    return;
+  }
   const apply = e.target.closest('[data-apply-start]'); if (apply) { e.preventDefault(); startJobApplication(); return; }
   const accountToggle = e.target.closest('[data-account-toggle]'); if (accountToggle) {
     const sidebar = accountToggle.closest('.sidebar');
@@ -148,27 +182,11 @@ document.addEventListener('click', async e => {
   const staff = e.target.closest('[data-staff]'); if (staff) {
     e.preventDefault();
     const section = staff.dataset.staff;
-    const labels = {
-      overview: ['Good morning, Maria', 'Here is your personal overview.'],
-      transactions: ['My Transactions', 'Review your salary, bonus, and deduction history.'],
-      attendance: ['My Attendance', 'Your work days and time records at a glance.'],
-      salary: ['Salary & Requests', 'Review your pay and manage salary advance requests.']
-    };
-    document.querySelectorAll('#staff-page [data-staff-view]').forEach(view => {
-      view.hidden = view.dataset.staffView !== section;
-    });
-    document.querySelectorAll('#staff-page [data-staff].side-link').forEach(link => {
-      const selected = link.dataset.staff === section;
-      link.classList.toggle('selected', selected);
-      link.setAttribute('aria-current', selected ? 'page' : 'false');
-    });
-    document.getElementById('staff-heading').textContent = (labels[section] || labels.overview)[0];
-    document.getElementById('staff-subheading').textContent = (labels[section] || labels.overview)[1];
-    if (section === 'attendance') window.staffPortal.renderStaffAttendance();
-    if (section === 'salary') { window.staffPortal.refreshStaffAdvanceStatus(); window.staffPortal.renderStaffSalary(); }
+    history.pushState({ role: 'staff', section }, '', appUrl(`staff/portal?section=${encodeURIComponent(section)}`));
+    selectStaffSection(section);
     return;
   }
-  const admin = e.target.closest('[data-admin]'); if (admin) { e.preventDefault(); document.querySelectorAll('[data-admin].side-link').forEach(x => x.classList.toggle('selected', x === admin)); loadAdminModule(admin.dataset.admin); return; }
+  const admin = e.target.closest('[data-admin]'); if (admin) { e.preventDefault(); document.querySelectorAll('[data-admin].side-link').forEach(x => x.classList.toggle('selected', x === admin)); const module = admin.dataset.admin; history.pushState({ role: 'admin', module }, '', appUrl(`admin/modules/${module === 'overview' ? 'dashboard' : module}`)); loadAdminModule(module); return; }
   const quick = e.target.closest('.quick-question'); if (quick) { sendChat(quick.textContent); return; }
 });
 const menu = document.querySelector('.menu-toggle'); menu.addEventListener('click', () => { const nav = document.querySelector('.top-nav'), open = nav.classList.toggle('open'); menu.setAttribute('aria-expanded', String(open)); });
@@ -211,6 +229,7 @@ document.getElementById('login-form').addEventListener('submit', async e => {
     document.getElementById('login-error').textContent = '';
     activateUser(email, role);
     if (role === 'staff') {
+      history.replaceState({ role: 'staff' }, '', appUrl('staff/portal'));
       const portalAlreadyRendered = Boolean(document.getElementById('staff-page'));
       const loaded = portalAlreadyRendered || await window.loadStaffView();
       if (!loaded) {
@@ -222,6 +241,7 @@ document.getElementById('login-form').addEventListener('submit', async e => {
         await window.initializeStaffPortal();
       }
     } else {
+      history.replaceState({ role: 'admin', module: 'dashboard' }, '', appUrl('admin'));
       showPage('admin');
     }
   } catch (error) {
@@ -236,7 +256,7 @@ document.getElementById('login-form').addEventListener('submit', async e => {
 document.getElementById('loginErrorModal').addEventListener('hidden.bs.modal', () => {
   document.getElementById('login-password').focus();
 });
-document.getElementById('toggle-password').addEventListener('click', e => { const input = document.getElementById('login-password'), visible = input.type === 'password'; input.type = visible ? 'text' : 'password'; e.currentTarget.textContent = visible ? 'Hide' : 'Show'; e.currentTarget.setAttribute('aria-label', visible ? 'Hide password' : 'Show password'); });
+document.getElementById('toggle-password').addEventListener('click', e => { const input = document.getElementById('login-password'), visible = input.type === 'password'; input.type = visible ? 'text' : 'password'; const label = visible ? 'Hide password' : 'Show password'; e.currentTarget.innerHTML = `<i class="bi ${visible ? 'bi-eye-slash' : 'bi-eye'}" aria-hidden="true"></i>`; e.currentTarget.setAttribute('aria-label', label); e.currentTarget.title = label; });
 let passwordResetIdentity = '';
 function showResetForm(formId) {
   ['login-form', 'forgot-password-form', 'reset-password-form'].forEach(id => { document.getElementById(id).hidden = id !== formId; });
@@ -322,12 +342,82 @@ document.getElementById('settings-form').addEventListener('submit', event => {
   document.getElementById('settings-saved').textContent = 'Settings saved on this device.';
 });
 
+const homepageApplication = document.getElementById('home-application-form');
+if (homepageApplication) {
+  const birthDateInput = homepageApplication.elements.birth_date;
+  const ageInput = homepageApplication.elements.age;
+  const message = document.getElementById('home-application-message');
+  const submitButton = homepageApplication.querySelector('[type="submit"]');
+  const updateApplicationAge = () => {
+    const value = birthDateInput.value;
+    if (!value) { ageInput.value = ''; return; }
+    const birthday = new Date(`${value}T00:00:00`);
+    const today = new Date();
+    let age = today.getFullYear() - birthday.getFullYear();
+    if (today.getMonth() < birthday.getMonth() || (today.getMonth() === birthday.getMonth() && today.getDate() < birthday.getDate())) age--;
+    ageInput.value = age >= 0 ? String(age) : '';
+  };
+  birthDateInput.addEventListener('input', updateApplicationAge);
+  homepageApplication.addEventListener('submit', async event => {
+    event.preventDefault();
+    updateApplicationAge();
+    if (!homepageApplication.reportValidity()) return;
+    if (homepageApplication.elements.full_name.value.trim().split(/\s+/).length < 2) {
+      homepageApplication.elements.full_name.setCustomValidity('Enter your first and last name.');
+      homepageApplication.reportValidity();
+      homepageApplication.elements.full_name.setCustomValidity('');
+      return;
+    }
+    message.textContent = '';
+    message.classList.remove('is-error');
+    submitButton.disabled = true;
+    try {
+      const response = await fetch(appUrl('api/applications/form'), {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+        body: JSON.stringify({
+          full_name: homepageApplication.elements.full_name.value.trim(),
+          email: homepageApplication.elements.email.value.trim(),
+          phone: homepageApplication.elements.phone.value.trim(),
+          opening_id: homepageApplication.elements.opening_id.value,
+          birth_date: birthDateInput.value
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || 'We could not save your application.');
+      message.textContent = result.message;
+      homepageApplication.reset();
+      ageInput.value = '';
+    } catch (error) {
+      message.textContent = error.message === 'Failed to fetch' ? 'Unable to connect. Please try again.' : error.message;
+      message.classList.add('is-error');
+    } finally { submitButton.disabled = false; }
+  });
+}
+
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     if (!document.getElementById('settings-dialog').hidden) closeSettings();
     document.querySelectorAll('[data-account-panel]').forEach(panel => { panel.hidden = true; });
     document.querySelectorAll('[data-account-toggle]').forEach(button => button.setAttribute('aria-expanded', 'false'));
   }
+});
+
+if (window.integrainInitialRole === 'admin') showPage('admin', false, window.integrainInitialModule || 'overview');
+if (window.integrainInitialRole === 'staff') {
+  window.loadStaffView().then(loaded => { if (loaded) { showPage('staff', true); selectStaffSection(new URLSearchParams(location.search).get('section') || 'overview'); } });
+}
+if (window.integrainInitialPage === 'login') showPage('login');
+window.addEventListener('popstate', () => {
+  const path = currentAppPath().replace(/\/+$/, '');
+  if (path === '/admin' || path.startsWith('/admin/modules/')) {
+    const module = path.startsWith('/admin/modules/') ? path.split('/').pop() : 'dashboard';
+    showPage('admin', false, module);
+  } else if (path === '/staff/portal') {
+    window.loadStaffView().then(loaded => { if (loaded) { showPage('staff', true); selectStaffSection(new URLSearchParams(location.search).get('section') || 'overview'); } });
+  } else if (path === '/login') showPage('login');
+  else showPage('home');
 });
 
 });

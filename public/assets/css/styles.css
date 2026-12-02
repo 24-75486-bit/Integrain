@@ -725,6 +725,28 @@ body.portal-view .portal-content {
 .story-map { height: 500px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); background: #edf3ed; }
 .story-map iframe { display: block; width: 100%; height: 100%; border: 0; }
 
+.home-application { margin: 0 0 64px; padding: 34px; border: 1px solid #dce9d9; border-radius: 16px; background: #fff; box-shadow: var(--shadow); }
+.home-application-heading { max-width: 680px; margin: 0 auto 26px; text-align: center; }
+.home-application-heading h2 { margin: 5px 0 8px; color: var(--green); font: 700 30px 'Playfair Display', serif; }
+.home-application-heading p { margin: 0; color: var(--muted); }
+.home-application-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; max-width: 900px; margin: 0 auto; }
+.application-field { display: flex; flex-direction: column; gap: 7px; color: #263d31; font-size: 13px; font-weight: 700; }
+.application-field-wide { grid-column: 1 / -1; }
+.application-field input, .application-field select { width: 100%; min-height: 48px; padding: 11px 14px; border: 1px solid #dbe5dd; border-radius: 8px; background: #f7f9f5; color: var(--ink); font: inherit; font-weight: 400; }
+.application-field input:focus, .application-field select:focus { outline: 3px solid #07583b26; border-color: var(--green); background: #fff; }
+.application-field input[readonly] { color: var(--green); font-weight: 700; }
+.application-field small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.home-application-actions { align-items: center; margin-top: 4px; }
+.home-application-actions .button { min-width: 190px; min-height: 48px; }
+.home-application-actions p { min-height: 1.2em; margin: 0; color: var(--green); font-size: 13px; font-weight: 600; }
+.home-application-actions p.is-error { color: #a33b32; }
+@media (max-width: 720px) {
+    .home-application { margin-bottom: 42px; padding: 25px 18px; }
+    .home-application-form { grid-template-columns: 1fr; gap: 15px; }
+    .application-field-wide { grid-column: auto; }
+    .home-application-heading h2 { font-size: 27px; }
+}
+
 .benefit-icon {
     grid-row: span 2;
     width: 48px;

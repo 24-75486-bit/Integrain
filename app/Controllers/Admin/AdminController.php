@@ -8,12 +8,13 @@ use App\Models\Product\ProductModel;
 
 class AdminController extends BaseController
 {
-    public function index() { return redirect()->to('/'); }
+    public function index() { return view('home', ['initialRole' => 'admin', 'initialModule' => 'dashboard']); }
 
     public function module(string $module)
     {
-        $allowed = ['dashboard', 'employees', 'attendance', 'products', 'applicants', 'vacancies', 'salary', 'reports'];
+        $allowed = ['dashboard', 'employees', 'inactive-staffs', 'attendance', 'products', 'applicants', 'vacancies', 'salary', 'reports'];
         if (! in_array($module, $allowed, true)) throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        if (! $this->request->isAJAX()) return view('home', ['initialRole' => 'admin', 'initialModule' => $module]);
         $viewNames = ['salary' => 'payroll'];
         $viewName = $viewNames[$module] ?? $module;
 

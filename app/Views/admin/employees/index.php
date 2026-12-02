@@ -11,10 +11,11 @@
     <h3>Employee details</h3>
     <div class="employee-form-grid">
       <label>Full name<input name="name" required maxlength="100" placeholder="e.g. Maria Reyes"></label>
-      <label>Position<input name="position" maxlength="80" placeholder="e.g. Store Staff"></label>
+      <label>Position<input name="position" maxlength="80" required placeholder="e.g. Store Staff"></label>
+      <label>Email Address<input name="email" type="email" maxlength="100" required autocomplete="email"></label>
       <label>Birthday<input name="birthday" type="date" required></label>
-      <label>Age<input name="age" type="number" readonly placeholder="Auto-calculated from birthday"></label>
-      <label class="employee-photo-field">Employee picture<input name="picture" type="file"
+      <label>Age<input name="age" type="number" required readonly placeholder="Auto-calculated from birthday"></label>
+      <label class="employee-photo-field">Employee Picture (Optional)<input name="picture" type="file"
           accept="image/*"><small>Optional · image up to 5 MB</small></label>
       <div class="employee-photo-preview" id="employee-photo-preview" aria-live="polite">Picture preview</div>
     </div>
@@ -24,6 +25,7 @@
   </form>
 
   <div class="table-wrap">
+    <label class="module-search">Search employees<input type="search" id="employee-search" placeholder="Name, email, code, or position" autocomplete="off"></label>
     <table class="employee-table">
       <thead>
         <tr>

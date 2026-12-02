@@ -7,7 +7,12 @@ use App\Models\Employee\EmployeeModel;
 
 class StaffController extends BaseController
 {
-    public function portal() { return view('staff/dashboard/portal'); }
+    public function portal()
+    {
+        return $this->request->isAJAX()
+            ? view('staff/dashboard/portal')
+            : view('home', ['initialRole' => 'staff', 'initialModule' => null]);
+    }
 
     public function profile()
     {

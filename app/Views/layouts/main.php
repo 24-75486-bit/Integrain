@@ -23,6 +23,9 @@
   <meta name="app-root-path" content="<?= esc($appRootPath) ?>">
   <meta name="csrf-token" content="<?= csrf_hash() ?>">
   <script>
+    window.integrainInitialRole = <?= json_encode($initialRole ?? null) ?>;
+    window.integrainInitialModule = <?= json_encode($initialModule ?? null) ?>;
+    window.integrainInitialPage = <?= json_encode($initialPage ?? null) ?>;
     window.integrainUrl = path => {
       const appRoot = document.querySelector('meta[name="app-root-path"]')?.content || '';
       let route = String(path);
@@ -47,7 +50,7 @@
   <?= view('components/icon_library') ?>
   <?= view('components/navbar') ?>
   <main>
-    <?= view('customer/storefront/index') ?>
+    <?= view('customer/storefront/index', ['openPositions' => $openPositions ?? []]) ?>
     <?= view('auth/login') ?>
     <?= view('admin/shell') ?>
     <?= view('customer/products/index') ?>

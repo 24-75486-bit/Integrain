@@ -4,6 +4,7 @@
       <div class="nav-links">
         <a class="nav-link active" href="#home" data-page="home">Home</a>
         <a class="nav-link" href="#products" data-page="products">Products</a>
+        <a class="nav-link" href="#apply" data-apply-nav>Apply</a>
         <button class="login-nav" data-login="staff">Login</button>
       </div>
     </div>

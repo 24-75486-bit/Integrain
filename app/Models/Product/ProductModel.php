@@ -17,7 +17,7 @@ class ProductModel extends Model
     public function catalogue(?string $keyword = null): array
     {
         $query = $this->db->table('v_product_list');
-        if ($keyword !== null && $keyword !== '') $query->like('product_name', $keyword);
+        if ($keyword !== null && $keyword !== '') $query->groupStart()->like('product_name', $keyword)->orLike('category', $keyword)->orLike('description', $keyword)->groupEnd();
         return $query->get()->getResultArray();
     }
 }

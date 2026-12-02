@@ -6,7 +6,7 @@ use CodeIgniter\Config\BaseConfig;
 
 class Email extends BaseConfig
 {
-    public string $fromEmail  = 'integrain02@gmail.com';
+    public string $fromEmail  = '';
     public string $fromName   = 'Integrain Portal';
     public string $recipients = '';
 
@@ -28,7 +28,7 @@ class Email extends BaseConfig
     /**
      * SMTP Server Hostname
      */
-    public string $SMTPHost = 'smtp.gmail.com';
+    public string $SMTPHost = '';
 
     /**
      * Which SMTP authentication method to use: login, plain
@@ -38,7 +38,7 @@ class Email extends BaseConfig
     /**
      * SMTP Username
      */
-    public string $SMTPUser = 'integrain02@gmail.com';
+    public string $SMTPUser = '';
 
     /**
      * SMTP Password
@@ -127,6 +127,12 @@ class Email extends BaseConfig
     public function __construct()
     {
         parent::__construct();
+        $this->fromEmail = (string) (getenv('email.fromEmail') ?: '');
+        $this->fromName = (string) (getenv('email.fromName') ?: 'Integrain Portal');
+        $this->SMTPHost = (string) (getenv('email.SMTPHost') ?: '');
+        $this->SMTPUser = (string) (getenv('email.SMTPUser') ?: '');
         $this->SMTPPass = (string) (getenv('email.SMTPPass') ?: '');
+        $this->SMTPPort = (int) (getenv('email.SMTPPort') ?: 587);
+        $this->SMTPCrypto = (string) (getenv('email.SMTPCrypto') ?: 'tls');
     }
 }

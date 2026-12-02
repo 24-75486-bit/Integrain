@@ -8,3 +8,14 @@
 !/writable/cache/index.html
 !/writable/logs/index.html
 !/writable/session/index.html
+
+writable/uploads/*
+!writable/uploads/index.html
+.venv/
+.env
+python_ai/.env
+vendor/
+__pycache__/
+
+# Private database backups contain employee and account data.
+/writable/backups/*

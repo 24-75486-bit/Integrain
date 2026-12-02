@@ -14,7 +14,7 @@
               id="login-email" required placeholder="Username or name@example.com" autocomplete="username"></label><label>Password
             <div class="password-field"><input type="password" id="login-password" required
                 placeholder="Enter your password" autocomplete="current-password"><button type="button"
-                id="toggle-password" aria-label="Show password">Show</button></div>
+                id="toggle-password" aria-label="Show password" title="Show password"><i class="bi bi-eye" aria-hidden="true"></i></button></div>
           </label><button class="button full" type="submit">Sign in <span>&#8594;</span></button>
           <button class="back-home" type="button" id="forgot-password-link">Forgot password?</button>
           <p class="login-error" id="login-error" role="alert"></p><button class="back-home" type="button"

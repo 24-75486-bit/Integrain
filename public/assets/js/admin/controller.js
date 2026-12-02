@@ -1,6 +1,7 @@
 const adminModuleNames = {
   overview: 'dashboard',
   employees: 'employees',
+  'inactive-staffs': 'inactive-staffs',
   attendance: 'attendance',
   products: 'products',
   applicants: 'applicants',
@@ -47,19 +48,23 @@ function confirmAdminAction(message) {
 
 async function loadAdminModule(name) {
   const moduleName = adminModuleNames[name] || 'dashboard';
-  const target = document.getElementById('admin-module-content');
+  const previousTarget = document.getElementById('admin-module-content');
+  if (!previousTarget) return;
+  const target = previousTarget.cloneNode(false);
+  previousTarget.replaceWith(target);
   const heading = document.getElementById('admin-heading');
-  if (!target || !heading) return;
+  if (!heading) return;
 
   heading.textContent = moduleName === 'salary' ? 'Payroll & Salary' : moduleName[0].toUpperCase() + moduleName.slice(1);
   target.setAttribute('aria-busy', 'true');
 
   try {
     const moduleUrl = typeof window.integrainUrl === 'function' ? window.integrainUrl(`admin/modules/${moduleName}`) : `/admin/modules/${moduleName}`;
-    const response = await fetch(moduleUrl, { credentials: 'same-origin' });
+    const response = await fetch(moduleUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
     if (!response.ok) throw new Error('Unable to load this section.');
     target.innerHTML = await response.text();
     if (moduleName === 'employees') initializeEmployeeDirectory(target);
+    if (moduleName === 'inactive-staffs') initializeInactiveStaffs(target);
     if (moduleName === 'attendance') initializeAttendanceManager(target);
     if (moduleName === 'products') await initializeProductManager(target);
     if (moduleName === 'applicants') await initializeApplicants(target);
@@ -81,12 +86,12 @@ function escapeEmployeeText(value) {
 }
 
 function employeeAge(birthday) {
-  if (!birthday) return '—';
+  if (!birthday) return 'â€”';
   const birthDate = new Date(`${birthday}T00:00:00`);
   const today = new Date();
   let age = today.getFullYear() - birthDate.getFullYear();
   if (today.getMonth() < birthDate.getMonth() || (today.getMonth() === birthDate.getMonth() && today.getDate() < birthDate.getDate())) age--;
-  return age >= 0 ? age : '—';
+  return age >= 0 ? age : 'â€”';
 }
 
 function localDateKey(date = new Date()) {
@@ -94,7 +99,7 @@ function localDateKey(date = new Date()) {
 }
 
 function displayAttendanceTime(value) {
-  if (!value) return '—';
+  if (!value) return 'â€”';
   let timeFormat = '12-hour';
   try { timeFormat = JSON.parse(localStorage.getItem('integrain-settings'))?.timeFormat || timeFormat; } catch { /* Keep the default clock format. */ }
   const [hour, minute] = String(value).split(':').map(Number);
@@ -121,34 +126,37 @@ async function initializeEmployeeDirectory(root) {
 
   let employees = [];
   const message = root.querySelector('#employee-form-message');
+  const search = root.querySelector('#employee-search');
   const render = () => {
     list.innerHTML = employees.map(employee => {
       const state = !employee.time_in ? 'Not timed in' : employee.time_out ? 'Complete' : 'In progress';
       const action = !employee.time_in ? 'Time in' : employee.time_out ? 'Done' : 'Time out';
       return `<tr>
         <td><div class="employee-name-cell">${employee.picture ? `<img class="employee-thumbnail" src="${escapeEmployeeText(employee.picture)}" alt="">` : '<span class="employee-thumbnail employee-placeholder" aria-hidden="true">&#128100;</span>'}<span>${escapeEmployeeText(employee.name)}</span></div></td>
-        <td>${escapeEmployeeText(employee.position) || '—'}</td>
-        <td>${employee.birthday ? new Date(`${employee.birthday}T00:00:00`).toLocaleDateString() : '—'}</td>
+        <td>${escapeEmployeeText(employee.position) || 'â€”'}</td>
+        <td>${employee.birthday ? new Date(`${employee.birthday}T00:00:00`).toLocaleDateString() : 'â€”'}</td>
         <td>${employeeAge(employee.birthday)}</td>
         <td>${displayAttendanceTime(employee.time_in)}</td>
         <td>${displayAttendanceTime(employee.time_out)}</td>
         <td><div class="attendance-controls"><span class="attendance-state ${employee.time_out ? 'is-complete' : employee.time_in ? 'is-active' : ''}">${state}</span><button type="button" class="employee-time-button" data-employee-time="${Number(employee.id)}" ${employee.time_out ? 'disabled' : ''}>${action}</button></div></td>
-        <td><div class="employee-row-actions"><button type="button" class="employee-edit" data-employee-edit="${Number(employee.id)}">Edit</button><button type="button" class="employee-remove" data-employee-remove="${Number(employee.id)}" aria-label="Remove ${escapeEmployeeText(employee.name)}">Remove</button></div></td>
+        <td><div class="employee-row-actions"><button type="button" class="employee-edit" data-employee-edit="${Number(employee.id)}">Edit</button>${employee.failed_invitation_id ? `<button type="button" data-resend-invitation="${Number(employee.failed_invitation_id)}">Resend invitation</button>` : ''}<button type="button" class="employee-remove" data-employee-remove="${Number(employee.id)}" aria-label="Remove ${escapeEmployeeText(employee.name)}">Remove</button></div></td>
       </tr>`;
     }).join('');
     if (!employees.length) list.innerHTML = '<tr><td colspan="8">No active employees yet.</td></tr>';
   };
   const reload = async () => {
-    list.innerHTML = '<tr><td colspan="8">Loading employees…</td></tr>';
-    try { employees = await adminApi('/api/admin/employees'); render(); return true; }
+    list.innerHTML = '<tr><td colspan="8">Loading employeesâ€¦</td></tr>';
+    try { employees = await adminApi(`/api/admin/employees${search?.value.trim() ? `?q=${encodeURIComponent(search.value.trim())}` : ''}`); render(); return true; }
     catch (error) { list.innerHTML = `<tr><td colspan="8">${escapeEmployeeText(error.message)}</td></tr>`; return false; }
   };
   await reload();
+  let searchTimer;
+  search?.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(reload, 250); });
 
   const birthdayInput = form.querySelector('[name="birthday"]');
   const ageInput = form.querySelector('[name="age"]');
   birthdayInput.max = localDateKey();
-  birthdayInput.addEventListener('input', () => { ageInput.value = employeeAge(birthdayInput.value) === '—' ? '' : employeeAge(birthdayInput.value); });
+  birthdayInput.addEventListener('input', () => { ageInput.value = employeeAge(birthdayInput.value) === 'â€”' ? '' : employeeAge(birthdayInput.value); });
 
   const pictureInput = form.querySelector('[name="picture"]');
   const preview = root.querySelector('#employee-photo-preview');
@@ -207,10 +215,11 @@ async function initializeEmployeeDirectory(root) {
     const button = form.querySelector('[type="submit"]');
     button.disabled = true;
     try {
-      await adminApi(editingEmployeeId ? `/api/admin/employees/${editingEmployeeId}` : '/api/admin/employees', {
+      const saveResult = await adminApi(editingEmployeeId ? `/api/admin/employees/${editingEmployeeId}` : '/api/admin/employees', {
         method: editingEmployeeId ? 'PATCH' : 'POST',
-        body: JSON.stringify({ name: data.get('name').trim(), position: data.get('position').trim(), birthday: data.get('birthday'), picture })
+        body: JSON.stringify({ name: data.get('name').trim(), position: data.get('position').trim(), email: data.get('email').trim(), birthday: data.get('birthday'), picture })
       });
+      if (saveResult.email_sent === false) window.toast(saveResult.message);
       if (await reload()) { resetEmployeeForm(); form.hidden = true; }
     } catch (error) { message.textContent = error.message; }
     finally { button.disabled = false; }
@@ -237,14 +246,22 @@ async function initializeEmployeeDirectory(root) {
       form.classList.add('is-editing');
       form.elements.name.value = employee.name;
       form.elements.position.value = employee.position || '';
+      form.elements.email.value = employee.email || '';
       form.elements.birthday.value = employee.birthday || '';
-      ageInput.value = employeeAge(employee.birthday) === '—' ? '' : employeeAge(employee.birthday);
+      ageInput.value = employeeAge(employee.birthday) === 'â€”' ? '' : employeeAge(employee.birthday);
       showPicturePreview(employee.picture);
       message.textContent = '';
       form.querySelector('h3').textContent = `Edit ${employee.name}`;
       form.querySelector('[type="submit"]').textContent = 'Save changes';
       form.hidden = false;
       form.querySelector('[name="name"]').focus();
+      return;
+    }
+    const resendButton = event.target.closest('[data-resend-invitation]');
+    if (resendButton) {
+      resendButton.disabled = true;
+      try { const result = await adminApi(`/api/admin/notifications/${Number(resendButton.dataset.resendInvitation)}/resend`, { method: 'POST', body: '{}' }); window.toast(result.message); await reload(); }
+      catch (error) { window.toast(error.message); resendButton.disabled = false; }
       return;
     }
     const button = event.target.closest('[data-employee-remove]');
@@ -258,6 +275,34 @@ function escapeProductText(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 }
 
+async function initializeInactiveStaffs(root) {
+  const section = root.querySelector('.inactive-staff-manager');
+  const list = root.querySelector('#inactive-staff-list');
+  const search = root.querySelector('#inactive-staff-search');
+  if (!section || !list) return;
+  const base = typeof window.integrainUrl === 'function' ? window.integrainUrl(section.dataset.inactiveUrl) : section.dataset.inactiveUrl;
+  const load = async () => {
+    list.innerHTML = '<tr><td colspan="4" class="table-empty-state">Loading staff?</td></tr>';
+    try {
+      const query = search?.value.trim() ? `?q=${encodeURIComponent(search.value.trim())}` : '';
+      const rows = await adminApi(`${base}${query}`);
+      list.innerHTML = rows.length ? rows.map(row => `<tr><td>${escapeEmployeeText(`${row.first_name} ${row.last_name}`)}</td><td>${row.date_hired ? new Date(`${row.date_hired}T00:00:00`).toLocaleDateString('en-PH') : '?'}</td><td>${row.resigned_date ? new Date(`${row.resigned_date}T00:00:00`).toLocaleDateString('en-PH') : '?'}</td><td><button type="button" class="button secondary" data-reactivate-employee="${Number(row.employee_id)}">Accept</button></td></tr>`).join('') : '<tr><td colspan="4" class="table-empty-state">No inactive employees found.</td></tr>';
+    } catch (error) { list.innerHTML = `<tr><td colspan="4" class="table-empty-state">${escapeEmployeeText(error.message)}</td></tr>`; }
+  };
+  await load();
+  let timer;
+  search?.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 250); });
+  list.addEventListener('click', async event => {
+    const button = event.target.closest('[data-reactivate-employee]');
+    if (!button || !await confirmAdminAction('Reactivate this employee?')) return;
+    button.disabled = true;
+    try {
+      const result = await adminApi(`/api/admin/inactive-staffs/${Number(button.dataset.reactivateEmployee)}/reactivate`, { method: 'PATCH', body: '{}' });
+      window.toast(result.message);
+      await load();
+    } catch (error) { window.toast(error.message); button.disabled = false; }
+  });
+}
 async function initializeProductManager(root) {
   const list = root.querySelector('#admin-product-list');
   const form = root.querySelector('#product-form');
@@ -269,20 +314,23 @@ async function initializeProductManager(root) {
   const imageInput = form.elements.image;
   const preview = root.querySelector('#product-image-preview');
   const message = root.querySelector('#product-form-message');
+  const search = root.querySelector('#product-search');
   const showPreview = value => {
     image = value || '';
     preview.innerHTML = image ? `<img src="${escapeProductText(image)}" alt="Selected rice product">` : 'Picture preview';
   };
   const render = () => {
-    list.innerHTML = products.map(product => `<tr><td><div class="product-admin-name">${product.image ? `<img src="${escapeProductText(product.image)}" alt="">` : '<span class="product-admin-placeholder">Rice</span>'}<b>${escapeProductText(product.name)}</b></div></td><td>${escapeProductText(product.type)}</td><td>₱${Number(product.price).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</td><td>${escapeProductText(product.weight || 'per kg')}</td><td><button type="button" class="employee-edit" data-product-edit="${Number(product.id)}">Edit</button></td></tr>`).join('');
+    list.innerHTML = products.map(product => `<tr><td><div class="product-admin-name">${product.image ? `<img src="${escapeProductText(product.image)}" alt="">` : '<span class="product-admin-placeholder">Rice</span>'}<b>${escapeProductText(product.name)}</b></div></td><td>${escapeProductText(product.type)}</td><td>â‚±${Number(product.price).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</td><td>${escapeProductText(product.weight || 'per kg')}</td><td><button type="button" class="employee-edit" data-product-edit="${Number(product.id)}">Edit</button></td></tr>`).join('');
     if (!products.length) list.innerHTML = '<tr><td colspan="5">No products have been added yet.</td></tr>';
   };
   const reload = async () => {
-    list.innerHTML = '<tr><td colspan="5">Loading products…</td></tr>';
-    try { products = await adminApi('/api/admin/products'); render(); return true; }
+    list.innerHTML = '<tr><td colspan="5">Loading productsâ€¦</td></tr>';
+    try { products = await adminApi(`/api/admin/products${search?.value.trim() ? `?q=${encodeURIComponent(search.value.trim())}` : ''}`); render(); return true; }
     catch (error) { list.innerHTML = `<tr><td colspan="5">${escapeProductText(error.message)}</td></tr>`; return false; }
   };
   await reload();
+  let searchTimer;
+  search?.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(reload, 250); });
 
   const reset = () => {
     editingId = null;
@@ -364,7 +412,7 @@ async function initializeSalaryManager(root) {
   const requestEmpty = root.querySelector('#salary-request-empty');
   const monthLabel = root.querySelector('#salary-month');
   const stats = root.querySelector('#salary-admin-stats');
-  const money = amount => `₱${Number(amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  const money = amount => `â‚±${Number(amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
   let summary = { employees: [], period_start: '', period_end: '' };
   let requests = [];
 
@@ -391,7 +439,7 @@ async function initializeSalaryManager(root) {
       const actions = pendingRequest
         ? `<div class="salary-actions"><button class="salary-approve" type="button" data-salary-action="Approved" data-request-id="${Number(request.id)}">Approve</button><button class="salary-reject" type="button" data-salary-action="Rejected" data-request-id="${Number(request.id)}">Reject</button></div>`
         : `<span class="salary-status ${request.status === 'Approved' ? 'is-approved' : 'is-rejected'}">${escapeEmployeeText(request.status)}</span>`;
-      return `<tr><td>${escapeEmployeeText(request.employee_name || 'Employee')}</td><td>${request.requested_at ? new Date(request.requested_at.replace(' ', 'T')).toLocaleDateString('en-PH') : '—'}</td><td>${money(request.amount)}</td><td>${escapeEmployeeText(request.reason || '—')}</td><td>${actions}</td></tr>`;
+      return `<tr><td>${escapeEmployeeText(request.employee_name || 'Employee')}</td><td>${request.requested_at ? new Date(request.requested_at.replace(' ', 'T')).toLocaleDateString('en-PH') : 'â€”'}</td><td>${money(request.amount)}</td><td>${escapeEmployeeText(request.reason || 'â€”')}</td><td>${actions}</td></tr>`;
     }).join('');
     requestEmpty.hidden = pending.length > 0;
     if (!requests.length) requestList.innerHTML = '<tr><td colspan="5" class="salary-no-records">No salary advance requests yet.</td></tr>';
@@ -415,7 +463,7 @@ async function initializeSalaryManager(root) {
       const request = requests.find(item => Number(item.id) === Number(requestButton.dataset.requestId));
       if (!request || request.status !== 'Pending') return;
       const decision = requestButton.dataset.salaryAction;
-      if (!await confirmAdminAction(`${decision} ${request.employee_name}’s salary request?`)) return;
+      if (!await confirmAdminAction(`${decision} ${request.employee_name}â€™s salary request?`)) return;
       requestButton.disabled = true;
       try {
         await adminApi(`/api/admin/pay-requests/${Number(request.id)}`, { method: 'PATCH', body: JSON.stringify({ decision }) });
@@ -451,11 +499,28 @@ async function initializeAttendanceManager(root) {
 
 async function initializeReports(root) {
   const list = root.querySelector('#report-summary-list');
-  if (!list) return;
-  try {
-    const result = await adminApi('/api/admin/reports/summary');
-    list.innerHTML = result.rows.map(row => `<tr><td>${escapeEmployeeText(row.report)}</td><td>${escapeEmployeeText(row.period)}</td><td>${escapeEmployeeText(row.summary)}</td></tr>`).join('');
-  } catch (error) { list.innerHTML = `<tr><td colspan="3">${escapeEmployeeText(error.message)}</td></tr>`; }
+  const form = root.querySelector('#report-filter-form');
+  if (!list || !form) return;
+  const message = root.querySelector('#report-message');
+  const load = async () => {
+    const data = new FormData(form);
+    const query = new URLSearchParams({ from: data.get('from'), to: data.get('to') });
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = true;
+    list.innerHTML = '<tr><td colspan="3">Loading report data…</td></tr>';
+    message.textContent = '';
+    try {
+      const result = await adminApi(`/api/admin/reports/summary?${query}`);
+      list.innerHTML = result.rows.length
+        ? result.rows.map(row => `<tr><td>${escapeEmployeeText(row.report)}</td><td>${escapeEmployeeText(row.period)}</td><td>${escapeEmployeeText(row.summary)}</td></tr>`).join('')
+        : '<tr><td colspan="3">No report data is available for these dates.</td></tr>';
+    } catch (error) {
+      list.innerHTML = `<tr><td colspan="3">${escapeEmployeeText(error.message)}</td></tr>`;
+      message.textContent = error.message;
+    } finally { button.disabled = false; }
+  };
+  form.addEventListener('submit', event => { event.preventDefault(); load(); });
+  await load();
 }
 
 async function initializeDashboard(root) {
@@ -466,8 +531,8 @@ async function initializeDashboard(root) {
     setText('#dashboard-attendance-count', `${data.present} / ${data.employees}`);
     setText('#dashboard-attendance-rate', `${data.attendance_rate}% present`);
     setText('#dashboard-pending-applicants', String(data.applicants));
-    setText('#dashboard-payroll-total', `₱ ${Number(data.payroll).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`);
-    setText('#dashboard-payroll-donut', `₱${Number(data.payroll).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`);
+    setText('#dashboard-payroll-total', `â‚± ${Number(data.payroll).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`);
+    setText('#dashboard-payroll-donut', `â‚±${Number(data.payroll).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`);
     const chartColumns = [...root.querySelectorAll('.bar-chart .bar-column')];
     (data.attendance_week || []).forEach((day, index) => {
       const column = chartColumns[index];
@@ -497,7 +562,7 @@ async function initializeDashboard(root) {
       element.textContent = `${partTotal ? Math.round(partValues[index] / partTotal * 100) : 0}%`;
     });
     const transactions = root.querySelector('#dashboard-recent-transactions');
-    if (transactions) transactions.innerHTML = data.transactions.length ? data.transactions.map(row => `<tr><td><i class="row-dot green-dot"></i> ${escapeEmployeeText(row.txn_type)}</td><td>₱ ${Number(row.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 })}</td><td>${new Date(`${row.txn_date}T00:00:00`).toLocaleDateString('en-PH')}</td></tr>`).join('') : '<tr><td colspan="3">No payroll activity recorded yet.</td></tr>';
+    if (transactions) transactions.innerHTML = data.transactions.length ? data.transactions.map(row => `<tr><td><i class="row-dot green-dot"></i> ${escapeEmployeeText(row.txn_type)}</td><td>â‚± ${Number(row.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 })}</td><td>${new Date(`${row.txn_date}T00:00:00`).toLocaleDateString('en-PH')}</td></tr>`).join('') : '<tr><td colspan="3">No payroll activity recorded yet.</td></tr>';
   } catch { /* Keep the dashboard shell visible if its summary endpoint is unavailable. */ }
 }
 async function initializeApplicants(root) {
@@ -506,34 +571,103 @@ async function initializeApplicants(root) {
   if (!list) return;
   const rawUrl = root.querySelector('.applicant-manager')?.dataset.applicantsUrl;
   const url = typeof window.integrainUrl === 'function' ? window.integrainUrl(rawUrl) : rawUrl;
-  const statuses = ['Pending', 'Under Review', 'Accepted', 'Rejected'];
+  const search = root.querySelector('#applicant-search');
+  const dialog = root.querySelector('#resume-dialog');
+  const image = root.querySelector('#resume-image');
+  const pdf = root.querySelector('#resume-pdf');
+  const unavailable = root.querySelector('#resume-unavailable');
+  const download = root.querySelector('#resume-download');
+  let rows = [];
   const load = async () => {
-    list.innerHTML = '<tr><td colspan="5">Loading applications…</td></tr>';
+    list.innerHTML = '<tr><td colspan="5">Loading applicationsâ€¦</td></tr>';
     try {
-      const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-      const rows = await response.json();
+      const query = search?.value.trim() ? `?q=${encodeURIComponent(search.value.trim())}` : '';
+      const response = await fetch(`${url}${query}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      rows = await response.json();
       if (!response.ok) throw new Error(rows.message || 'Unable to load applications.');
-      if (!rows.length) { list.innerHTML = '<tr><td colspan="5">No applications have been submitted.</td></tr>'; return; }
+      if (!rows.length) { list.innerHTML = '<tr><td colspan="6" class="table-empty-state">No applications have been submitted.</td></tr>'; return; }
       list.innerHTML = rows.map(row => `<tr>
-        <td><strong>${escapeEmployeeText(`${row.first_name} ${row.last_name}`)}</strong><small class="applicant-contact">${escapeEmployeeText(row.email)}${row.contact_no ? ` · ${escapeEmployeeText(row.contact_no)}` : ''}</small><details><summary>Applicant details</summary><p>${escapeEmployeeText(row.address || 'No address provided')}</p><p>${escapeEmployeeText(row.message || 'No objective provided')}</p></details></td>
-        <td>${escapeEmployeeText(row.applied_for)}</td><td>${row.date_applied ? new Date(row.date_applied.replace(' ', 'T')).toLocaleString() : '—'}</td>
-        <td><select class="applicant-status" data-applicant-id="${Number(row.applicant_id)}">${statuses.map(status => `<option ${row.application_status === status ? 'selected' : ''}>${status}</option>`).join('')}${!statuses.includes(row.application_status) ? `<option selected>${escapeEmployeeText(row.application_status)}</option>` : ''}</select></td>
-        <td><a class="button secondary applicant-download" href="${escapeEmployeeText(typeof window.integrainUrl === 'function' ? window.integrainUrl(row.download_url) : row.download_url)}"><i class="bi bi-download"></i> Download</a></td></tr>`).join('');
-    } catch (error) { list.innerHTML = `<tr><td colspan="5">${escapeEmployeeText(error.message)}</td></tr>`; }
+        <td><strong>${escapeEmployeeText(`${row.first_name} ${row.last_name}`)}</strong><small class="applicant-contact">${escapeEmployeeText(row.email)}${row.contact_no ? ` Â· ${escapeEmployeeText(row.contact_no)}` : ''}</small><details data-applicant-details="${Number(row.applicant_id)}"><summary>Applicant details</summary><p>Birthday: ${row.birth_date ? new Date(`${row.birth_date}T00:00:00`).toLocaleDateString('en-PH') : 'Not provided'}</p><p>${escapeEmployeeText(row.address || 'No address provided')}</p><p>${escapeEmployeeText(row.message || 'No objective provided')}</p></details></td>
+        <td>${escapeEmployeeText(row.applied_for)}</td><td>${row.date_applied ? new Date(row.date_applied.replace(' ', 'T')).toLocaleString() : 'â€”'}</td>
+        <td><span class="applicant-status-badge status-${String(row.application_status).toLowerCase().replace(/[^a-z]+/g, '-')}">${escapeEmployeeText(row.application_status)}</span></td>
+        <td><div class="applicant-actions">${row.resume_url ? `<button type="button" class="button secondary" data-view-resume="${Number(row.applicant_id)}">View</button>` : '<span>No resume</span>'}${row.application_status !== 'Accepted' ? `<button type="button" data-applicant-decision="Accepted" data-applicant-id="${Number(row.applicant_id)}">Accept</button>` : ''}${row.application_status !== 'Rejected' ? `<button type="button" data-applicant-decision="Rejected" data-applicant-id="${Number(row.applicant_id)}">Reject</button>` : ''}${row.failed_notification_id ? `<button type="button" data-resend-notification="${Number(row.failed_notification_id)}">Resend email</button>` : ''}</div></td></tr>`).join('');
+      list.querySelectorAll('tr').forEach(row => { if (row.cells.length === 5) { const actionCell = row.cells[4]; const view = actionCell.querySelector('[data-view-resume]'); const resumeCell = document.createElement('td'); if (view) { view.textContent = 'View Resume'; resumeCell.append(view); } else resumeCell.textContent = 'No resume'; actionCell.before(resumeCell); } });
+    } catch (error) { list.innerHTML = `<tr><td colspan="6">${escapeEmployeeText(error.message)}</td></tr>`; }
   };
   await load();
-  list.addEventListener('change', async event => {
-    const select = event.target.closest('.applicant-status');
-    if (!select) return;
-    select.disabled = true;
+  let searchTimer;
+  search?.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(load, 250); });
+  const setStatus = async (applicantId, status, refresh = true) => {
+    const response = await fetch(`${url}/${applicantId}`, { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': adminCsrfToken(), Accept: 'application/json' }, body: JSON.stringify({ status }) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Unable to update status.');
+    message.textContent = data.message;
+    if (data.email_sent === false) window.toast(data.message);
+    if (refresh) await load();
+    else {
+      const record = rows.find(row => Number(row.applicant_id) === Number(applicantId));
+      if (record) record.application_status = status;
+      const row = list.querySelector(`[data-applicant-details="${Number(applicantId)}"]`)?.closest('tr');
+      const badge = row?.querySelector('.applicant-status-badge');
+      if (badge) { badge.className = `applicant-status-badge status-${status.toLowerCase().replace(/[^a-z]+/g, '-')}`; badge.textContent = status; }
+    }
+  };
+  const updateUnderReview = async applicantId => {
+    const applicant = rows.find(row => Number(row.applicant_id) === Number(applicantId));
+    if (applicant?.application_status === 'Pending') await setStatus(applicantId, 'Under Review', false);
+  };
+  list.addEventListener('toggle', async event => {
+    const details = event.target.closest('details[data-applicant-details]');
+    if (!details?.open) return;
     try {
-      const response = await fetch(`${url}/${select.dataset.applicantId}`, { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': adminCsrfToken(), Accept: 'application/json' }, body: JSON.stringify({ status: select.value }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Unable to update status.');
-      message.textContent = data.message;
-    } catch (error) { message.textContent = error.message; await load(); }
-    finally { select.disabled = false; }
+      await updateUnderReview(details.dataset.applicantId);
+    } catch (error) { message.textContent = error.message; }
+  }, true);
+  list.addEventListener('click', async event => {
+    const viewButton = event.target.closest('[data-view-resume]');
+    if (viewButton) {
+      const applicantId = Number(viewButton.dataset.viewResume);
+      const resumeUrl = typeof window.integrainUrl === 'function' ? window.integrainUrl(`/api/admin/applicants/${applicantId}/resume`) : `/api/admin/applicants/${applicantId}/resume`;
+      viewButton.disabled = true;
+      try {
+        await updateUnderReview(applicantId);
+        image.hidden = true; pdf.hidden = true; unavailable.hidden = true;
+        download.href = resumeUrl;
+        // Use the response content type so renamed uploads are displayed according to their real type.
+        const response = await fetch(resumeUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!response.ok) throw new Error('The resume could not be opened.');
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        if (blob.type === 'application/pdf') { pdf.src = objectUrl; pdf.hidden = false; }
+        else if (blob.type.startsWith('image/')) { image.src = objectUrl; image.hidden = false; }
+        else { unavailable.hidden = false; }
+        root._resumeObjectUrl && URL.revokeObjectURL(root._resumeObjectUrl);
+        root._resumeObjectUrl = objectUrl;
+        dialog.showModal();
+      } catch (error) { message.textContent = error.message; }
+      finally { viewButton.disabled = false; }
+      return;
+    }
+    const decisionButton = event.target.closest('[data-applicant-decision]');
+    if (decisionButton) {
+      const applicant = rows.find(row => Number(row.applicant_id) === Number(decisionButton.dataset.applicantId));
+      const status = decisionButton.dataset.applicantDecision;
+      if (!applicant || !await confirmAdminAction(`${status} ${applicant.first_name} ${applicant.last_name}â€™s application?`)) return;
+      decisionButton.disabled = true;
+      try { await setStatus(Number(applicant.applicant_id), status); }
+      catch (error) { message.textContent = error.message; decisionButton.disabled = false; }
+      return;
+    }
+    const resend = event.target.closest('[data-resend-notification]');
+    if (resend) {
+      resend.disabled = true;
+      try { const data = await adminApi(`/api/admin/notifications/${Number(resend.dataset.resendNotification)}/resend`, { method: 'POST', body: '{}' }); message.textContent = data.message; await load(); }
+      catch (error) { message.textContent = error.message; resend.disabled = false; }
+    }
   });
+  root.querySelector('[data-resume-close]')?.addEventListener('click', () => dialog.close());
+  dialog?.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  dialog?.addEventListener('close', () => { pdf.src = 'about:blank'; image.removeAttribute('src'); if (root._resumeObjectUrl) URL.revokeObjectURL(root._resumeObjectUrl); root._resumeObjectUrl = null; });
 }
 
 async function initializeVacancies(root) {
@@ -549,7 +683,7 @@ async function initializeVacancies(root) {
       const response = await fetch(base, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
       const rows = await response.json();
       if (!response.ok) throw new Error(rows.message || 'Unable to load openings.');
-      list.innerHTML = rows.length ? rows.map(row => `<tr><td>${escapeEmployeeText(row.description)}</td><td>${escapeEmployeeText(row.employment_type || '—')}</td><td>${Number(row.slots)}</td><td>${Number(row.is_open) ? 'Open' : 'Closed'}</td><td><button type="button" class="button secondary" data-edit-vacancy="${Number(row.opening_id)}">Edit</button></td></tr>`).join('') : '<tr><td colspan="5">No job openings are recorded.</td></tr>';
+      list.innerHTML = rows.length ? rows.map(row => `<tr><td>${escapeEmployeeText(row.description)}</td><td>${escapeEmployeeText(row.employment_type || 'â€”')}</td><td>${Number(row.slots)}</td><td>${Number(row.is_open) ? 'Open' : 'Closed'}</td><td><button type="button" class="button secondary" data-edit-vacancy="${Number(row.opening_id)}">Edit</button></td></tr>`).join('') : '<tr><td colspan="5">No job openings are recorded.</td></tr>';
       section._vacancies = rows;
     } catch (error) { list.innerHTML = `<tr><td colspan="5">${escapeEmployeeText(error.message)}</td></tr>`; }
   };
@@ -582,5 +716,3 @@ async function initializeVacancies(root) {
     finally { button.disabled = false; }
   });
 }
-
-loadAdminModule('dashboard');

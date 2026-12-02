@@ -3,6 +3,26 @@
     animation: dashboard-enter .55s cubic-bezier(.2, .75, .25, 1) both;
 }
 
+.module-search { display: grid; gap: 6px; max-width: 360px; margin: 0 0 16px; color: #476055; font-size: 13px; font-weight: 700; }
+.module-search input { width: 100%; border: 1px solid #d5e0d9; border-radius: 10px; padding: 10px 12px; font: inherit; }
+.report-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; max-width: none; }
+.report-filters > label { width: min(200px, 100%); margin: 0; }
+.applicant-status-badge { display: inline-block; border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 700; background: #edf1ef; color: #46534c; }
+.applicant-status-badge.status-accepted { color: #075c39; background: #d9f2e5; }
+.applicant-status-badge.status-rejected { color: #8a2626; background: #f9dddd; }
+.applicant-status-badge.status-under-review { color: #72520b; background: #fff0bd; }
+.applicant-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.applicant-actions button { border: 0; border-radius: 8px; padding: 7px 10px; background: #e6f2eb; color: #07583b; font: inherit; cursor: pointer; }
+.applicant-actions button:disabled { opacity: .55; cursor: wait; }
+.resume-dialog { border: 0; border-radius: 16px; padding: 0; width: min(900px, calc(100% - 28px)); height: min(85vh, 780px); box-shadow: 0 24px 80px #14271d55; }
+.resume-dialog::backdrop { background: #10261dcc; }
+.resume-dialog-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid #e4eae6; }
+.resume-dialog-header h2 { margin: 0; font-size: 18px; }
+.resume-dialog-header button { border: 0; border-radius: 8px; background: #07583b; color: #fff; padding: 8px 14px; }
+.resume-dialog-content { height: calc(100% - 58px); padding: 12px; }
+.resume-dialog-content img, .resume-dialog-content iframe { width: 100%; height: 100%; border: 0; object-fit: contain; }
+.resume-dialog-content p { padding: 24px; }
+
 .admin-dashboard-content > .admin-stats {
     gap: 16px;
     margin-bottom: 22px;
@@ -491,3 +511,6 @@ body.portal-view #admin-page .sidebar .side-bottom { margin-top: auto; }
         padding: 28px 23px
     }
 }
+.table-empty-state { text-align: center !important; }
+.table-wrap td[colspan] { text-align: center; }
+.password-field #toggle-password { min-width: 44px; min-height: 44px; font-size: 22px; }

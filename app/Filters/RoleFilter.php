@@ -14,7 +14,7 @@ class RoleFilter implements FilterInterface
         if (! in_array(strtolower((string) session()->get('role')), $roles, true)) {
             return ($request->isAJAX() || preg_match('~(?:^|/)api(?:/|$)~', $request->getUri()->getPath()) === 1)
                 ? service('response')->setStatusCode(403)->setJSON(['message' => 'You do not have access to this resource.'])
-                : redirect()->to('/')->with('error', 'You do not have access to that page.');
+                : redirect()->to('/login')->with('error', 'You do not have access to that page.');
         }
     }
 

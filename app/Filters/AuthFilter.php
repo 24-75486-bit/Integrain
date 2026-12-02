@@ -13,7 +13,7 @@ class AuthFilter implements FilterInterface
         if (! session()->get('isLoggedIn')) {
             return ($request->isAJAX() || preg_match('~(?:^|/)api(?:/|$)~', $request->getUri()->getPath()) === 1)
                 ? service('response')->setStatusCode(401)->setJSON(['message' => 'Please sign in first.'])
-                : redirect()->to('/');
+                : redirect()->to('/login');
         }
     }
 
